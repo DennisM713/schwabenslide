@@ -34,7 +34,7 @@ export class World {
     for (const [s, e] of S) { this.del(this.s, s, s.x0, s.z0, s.x1, s.z1); e.sort((a, b) => a[0] - b[0]); const L = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), at = t => [s.x0 + (s.x1 - s.x0) * t / L, s.z0 + (s.z1 - s.z0) * t / L]; let c = 0; for (const [a, b] of [...e, [L, L]]) { if (a - c > .05) { const h = t => s.h0 + (s.h1 - s.h0) * t / L; this.seg(...at(c), ...at(a), s.lo, s.hi, s.tag, h(c), h(a)); } c = Math.max(c, b); } }
     return { segs: [...S.keys()].map(s => [s.tag, Math.round(s.x0), Math.round(s.z0)]), poles: P.size };
   }
-  tramp(p) { const a = this.o.get(K(p.x, p.z)); if (a) for (const o of a) if (o.k === 'tramp' && Math.hypot(o.x - p.x, o.z - p.z) < 1.5 && Math.abs(p.y - o.y) < .7) return o; return null; }
+  tramp(p) { const a = this.o.get(K(p.x, p.z)); if (a) for (const o of a) if (o.k === 'tramp' && Math.hypot(o.x - p.x, o.z - p.z) < (o.r || 1.5) && Math.abs(p.y - o.y) < .7) return o; return null; }
   objH(o, x, z) { const dx = x - o.x, dz = z - o.z, u = dx * o.c + dz * o.s, v = -dx * o.s + dz * o.c, L = o.l / 2, B = o.w / 2; if (Math.abs(u) > L || Math.abs(v) > B) return -1e9; const t = (u + L) / o.l;
     if (o.k === 'car') { const P = o.prof; for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const a = P[i - 1], b = P[i]; return o.y + a[1] + (b[1] - a[1]) * Math.max(0, (u - a[0]) / (b[0] - a[0])); } return -1e9; }
     if (o.k === 'dach') { const q = 1 - Math.abs(u) / L; return o.y + o.h * Math.min(1, q * 1.12); }

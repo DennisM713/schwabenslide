@@ -15,10 +15,14 @@ export const STGT = { id: '5', weg: true, cx: -66, cz: 6, nx: 11, nz: 18, x: -66
 // Geislingen mit allen Ortsteilen, Bad Überkingen und der Albtrauf ringsum: liegt um die Strecke herum und ersetzt dort ihren schmalen Streifen. zeilen wie oben
 export const GEIS = { id: '6', weg: true, einzeln: true, cx: 103, cz: 63, nx: 48, nz: 33, x: 103 * C, z: 63 * C, w: 48 * C, h: 33 * C, zeilen: [[63, 67, 131, 138], [67, 69, 131, 142], [69, 71, 118, 128], [69, 70, 131, 142], [70, 71, 131, 151], [71, 75, 118, 151], [74, 75, 103, 112], [75, 79, 103, 138], [79, 81, 109, 138], [81, 83, 106, 138], [83, 89, 104, 138], [89, 91, 104, 137], [91, 93, 105, 137], [93, 94, 132, 137], [93, 96, 105, 123]] };
 for (const [a, b, c, d] of GEIS.zeilen) for (let z = a; z < b; z++) for (let x = c; x < d; x++) TAB[(z - CZ0) * NX + x - CX0] = 6;
+// Remstal bis Schorndorf und der Schurwald darüber bis Adelberg: schließt östlich an die Heimatkarte an
+export const SCHO = { id: '7', weg: true, einzeln: true, cx: 11, cz: -7, nx: 53, nz: 29, x: 11 * C, z: -7 * C, w: 53 * C, h: 29 * C, zeilen: [[-7, -6, 34, 46], [-6, 9, 12, 46], [9, 11, 12, 58], [11, 16, 11, 62], [16, 17, 21, 64], [17, 18, 30, 36], [17, 22, 49, 64]] };
+for (const [a, b, c, d] of SCHO.zeilen) for (let z = a; z < b; z++) for (let x = c; x < d; x++) TAB[(z - CZ0) * NX + x - CX0] = 7;
 for (const [n, P] of [[4, PARK], [5, STGT]]) for (let z = 0; z < P.nz; z++) for (let x = 0; x < P.nx; x++) TAB[(P.cz + z - CZ0) * NX + P.cx + x - CX0] = n;
-export const regOf = n => n === 3 ? WEG : n === 4 ? PARK : n === 5 ? STGT : n === 6 ? GEIS : REG[n - 1];
+export const regOf = n => n === 3 ? WEG : n === 4 ? PARK : n === 5 ? STGT : n === 6 ? GEIS : n === 7 ? SCHO : REG[n - 1];
 export const inStgt = x => x < -13000;
 export const inGeis = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 6;
+export const inScho = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 7;
 export const regAt = (cx, cz) => { const a = cx - CX0, b = cz - CZ0; return a < 0 || b < 0 || a >= NX || b >= NZ ? 0 : TAB[b * NX + a]; };
 export const progress = { done: 0, total: 1, cb: null };
 // Stuttgart passt nicht mehr in die Dateien der Seite: seine Kacheln liegen im Zusatzspeicher der App, data/lager.json nennt ihre Nummern. Ohne diesen Speicher (GitHub, eigener Rechner) gelten die Dateien in data/
