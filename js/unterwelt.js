@@ -60,6 +60,8 @@ export class Hoehle {
   boden(u, v) { let s = 0, w = 0, b = 1e9, h = 0; for (const r of this.raum) { const [d, l] = this.q(r, u, v); if (d < b) { b = d; h = r.h(u, v, l, 0); } if (d > 9) continue; const k = Math.exp(-cl(d, -5, 30) * 1.1); s += k * r.h(u, v, l, d); w += k; } return w ? s / w : h; }
   decke(u, v) { let m = -1e9; for (const r of this.raum) { const [d, l] = this.q(r, u, v); if (d > 0) continue; const q = cl(-d / r.R, 0, 1), y = (r.ho ?? r.h(u, v, l, -r.R)) + 1.5 + (r.top - 1.5) * Math.sqrt(1 - (1 - q) * (1 - q)) + (r.rau ? 1.5 * rausch(u * .7, v * .7) * cl(-d, 0, 1) : 0); if (y > m) m = y; } return m > -1e8 ? m : this.boden(u, v) + 1.5; }
   innen(u, v) { let m = 1e9; for (const r of this.raum) m = Math.min(m, this.q(r, u, v)[0]); return m; }
+  // Kamera nie in oder hinter die Wand: notfalls zur Figur heranholen
+  heran(c, p) { for (let i = 0; i < 12; i++) { if (this.innen(...this.inn(c.x, c.z)) < -.38) return; c.x += (p.x - c.x) * .14; c.z += (p.z - c.z) * .14; } }
   schacht(u, v) { return hyp(u - this.raus[0], v - this.raus[1]); }
   zoneAt(u, v) { let b = 0, m = 1e9; this.raum.forEach((q, i) => { const d = this.q(q, u, v)[0]; if (d < m) { m = d; b = i; } }); return b; }
   h(x, z) { return this.yb + this.boden(...this.inn(x, z)); }
