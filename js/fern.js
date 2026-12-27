@@ -33,12 +33,14 @@ export class Fern {
       const d = await block(b.bx, b.bz), q = await pngAus(d[0]), bl = new Blob([d[2]], { type: 'image/webp' }), h = Float32Array.from(q.d, v => v / 100 + 200 - Y0), im = await createImageBitmap(bl, { colorSpaceConversion: 'none', resizeWidth: this.res, resizeHeight: this.res, resizeQuality: 'high' }), ims = [im];
       for (let s = this.res >> 1; s >= 1; s >>= 1) ims.push(await createImageBitmap(ims[ims.length - 1], { colorSpaceConversion: 'none', resizeWidth: s, resizeHeight: s, resizeQuality: 'medium' })); if (b.tot) return; putFern(this.r, b.l, ims, h); ims.forEach(m => m.close());
       b.cells = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (b.m >> (j * 4 + i) & 1) { let lo = 1e9, hi = -1e9; for (let v = 0; v <= 32; v += 2) for (let c = 0; c <= 32; c += 2) { const y = h[(j * 32 + v) * 129 + i * 32 + c]; if (y < lo) lo = y; if (y > hi) hi = y; } const x = b.x + i * C, z = b.z + j * C; b.cells.push({ x, z, l: b.l, cx: x / C, cz: z / C, b: new T.Box3(new T.Vector3(x, lo - 6, z), new T.Vector3(x + C, hi + 6, z + C)) }); }
-      b.me = this.h.koerper([...liste(d[1], b.x, b.z)].filter(q => !ERSATZ.some(e => Math.hypot(q[0] - e[0], q[2] - e[1]) < 5))); this.platz(b, b.l + 1); b.da = true; WEG.bild.set(b.k, bl); this.liste();
+      b.h = h; b.me = this.h.koerper([...liste(d[1], b.x, b.z)].filter(q => !ERSATZ.some(e => Math.hypot(q[0] - e[0], q[2] - e[1]) < 5))); this.platz(b, b.l + 1); b.da = true; WEG.bild.set(b.k, bl); this.liste();
     } catch (e) { console.warn(e); (this.err ||= {})[b.k] = performance.now() + 4000; if (!b.tot) this.weg(b); } finally { this.n--; if (b.tot) this.frei.push(b.l); }
   }
   platz(b, v) { const t = U.blk.value; t.image.data.set([b.bx, b.bz, v, 0], ((b.bz & 7) * 8 + (b.bx & 7)) * 4); t.needsUpdate = true; }
   weg(b) { this.on.delete(b.k); if (b.da) { WEG.bild.delete(b.k); this.platz(b, 0); this.frei.push(b.l); if (b.me) this.h.weg(b.me); this.liste(); } else b.tot = true; }
   liste() { this.cells = [...this.on.values()].flatMap(b => b.cells || []); }
+  // Höhe aus einem geladenen Block, sonst undefined
+  hoehe(x, z) { const i = Math.floor(x / BLK), j = Math.floor(z / BLK), b = this.on.get(i + ',' + j); if (!b?.h || !b.da) return; const u = (x - b.x) / 8, v = (z - b.z) / 8, m = u | 0, n = v | 0; if (!(b.m >> ((n >> 5) * 4 + (m >> 5)) & 1)) return; const a = u - m, c = v - n, h = b.h, k = n * 129 + m; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - c) + (h[k + 129] * (1 - a) + h[k + 130] * a) * c; }
   near(x, z, r) { const n = Math.ceil(r / BLK) + 1, cx = Math.floor(x / BLK), cz = Math.floor(z / BLK); for (let j = cz - n; j <= cz + n; j++) for (let i = cx - n; i <= cx + n; i++) if (WEG.blk.has(i + ',' + j) && this.dist({ x: i * BLK, z: j * BLK }, x, z) < r && !this.on.get(i + ',' + j)?.da) return false; return true; }
   draw(fr, p, ok) {
     const c = [0, 0, 0]; for (const k of this.cells) { if (ok(k.cx, k.cz) || !fr.intersectsBox(k.b)) continue; const d = k.b.distanceToPoint(p), l = d < 900 ? 0 : d < 2200 ? 1 : 2, a = this.lod[l].off.array, i = c[l]++ * 3; a[i] = k.x; a[i + 1] = k.z; a[i + 2] = k.l; }

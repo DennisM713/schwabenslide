@@ -1,10 +1,11 @@
 // Fahrphysik, Tricks, Grinds, Stürze
 import * as T from 'three';
-import { terrain, surface, veg, water, waysNear, fence, inWorld, nearest, regAt } from './assets.js';
+import { G, terrain, cellAt, surface, veg, water, waysNear, fence, inWorld, nearest, regAt } from './assets.js';
 import { DECK } from './character.js';
 import { schweben, haltung, kunstflug } from './schirm.js';
+import { fliegen, lage, brett } from './flugzeug.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0), g = 11.2, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; }, cl = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
-const STEP = { ground: 'ground', air: 'flight', grind: 'slideOn', bail: 'bailStep', schirm: 'schweben' };
+const STEP = { ground: 'ground', air: 'flight', grind: 'slideOn', bail: 'bailStep', schirm: 'schweben', flieger: 'fliegen' };
 // Name, Rollen, Drehen, Dauer, Punkte
 export const TRICKS = { kick: ['Kickflip', 1, 0, .36, 150], heel: ['Heelflip', -1, 0, .36, 150], shuv: ['Pop Shuvit', 0, .5, .32, 120], tre: ['360 Flip', 1, 1, .46, 400], hard: ['Varial Heelflip', -1, -.5, .40, 280] };
 const GRABS = [['Indy', 'R', -.12, -.05], ['Melon', 'L', .12, .05], ['Nosegrab', 'L', 0, .40], ['Tailgrab', 'R', 0, -.40]];
@@ -36,11 +37,11 @@ export class Skater {
   lose() { if (this.combo.length) this.ev('lost'); this.combo = []; this.bank = 0; }
   bail(why) { if (this.mode === 'bail') return; this.mode = 'bail'; this.bt = 0; this.lose(); this.trick = null; this.grab = null; this.charge = 0; this.nitro = this.pfeil = 0; this.drift = 0; this.push = -1; this.b.p.copy(this.p); this.b.v.copy(this.v).multiplyScalar(.9).add(V((Math.random() - .5) * 2, 2.6, (Math.random() - .5) * 2)); this.b.w.set(6 + Math.random() * 8, Math.random() * 6, 4 + Math.random() * 8); this.b.q.identity(); this.v.multiplyScalar(.7); this.v.y = Math.max(this.v.y, 1.6); this.fy = Math.hypot(this.v.x, this.v.z) < .8 ? this.yaw : Math.atan2(this.v.x, this.v.z); this.ev('bail', why); }
   step(dt, i) {
-    this.w.yy = this.p.y; if (this.mode !== 'bail' && this.mode !== 'grind' && water(this.p.x, this.p.z) && this.p.y < terrain(this.p.x, this.p.z) + .25) { this.wet = true; this.ev('splash'); this.bail('wasser'); this.v.multiplyScalar(.3); }
+    this.w.yy = this.p.y; if (this.mode !== 'bail' && this.mode !== 'grind' && this.mode !== 'flieger' && water(this.p.x, this.p.z) && this.p.y < terrain(this.p.x, this.p.z) + .25) { this.wet = true; this.ev('splash'); this.bail('wasser'); this.v.multiplyScalar(.3); }
     this.t += dt; this.cd = Math.max(0, this.cd - dt); this.hitT = Math.max(0, this.hitT - dt); this.imp *= Math.exp(-dt * 6); this.popT = Math.max(0, (this.popT || 0) - dt); this.off.multiplyScalar(Math.exp(-dt * 13)); this.jb = Math.max(0, this.jb - dt); this.coy = Math.max(0, this.coy - dt); this.nitro = Math.max(0, this.nitro - dt); this.pfeil = Math.max(0, this.pfeil - dt); for (const k in this.pw) this.pw[k] = Math.max(0, this.pw[k] - dt);
-    if (i.jumpHit) { this.jb = .15; i.jumpHit = false; } if (i.boostHit) { i.boostHit = false; if (this.mode !== 'bail') this.boost(); }
+    if (i.jumpHit) { this.jb = .15; i.jumpHit = false; } if (i.boostHit) { i.boostHit = false; if (this.mode !== 'bail' && this.mode !== 'flieger') this.boost(); }
     if (this.trick) { this.trick.t += dt; if (this.trick.t >= this.trick.d[3]) { this.add(this.trick.d[0], this.trick.d[4]); this.airN++; this.trick = null; } }
-    this.tempo(dt); this.sts += (i.steer - this.sts) * (1 - Math.exp(-dt * 15)); this[STEP[this.mode]](dt, i); const s = this.speed; if (s > this.stats.top) this.stats.top = s;
+    this.tempo(dt); this.sts += (i.steer - this.sts) * (1 - Math.exp(-dt * 15)); this[STEP[this.mode]](dt, i); const s = this.speed; if (s > this.stats.top && this.mode !== 'flieger' && !this.sprung) this.stats.top = s;
   }
   // Freie Richtung suchen, möglichst nahe an der gewünschten
   free(x, z, y0, oben) { let yaw = y0, bf = -1; for (let i = 0; i < 16; i++) { const a = y0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; let f = 0; for (; f < 14; f += .5) { const q = V(x + Math.sin(a) * f, 0, z + Math.cos(a) * f); if (oben) { q.y = this.w.ground(q.x, q.z); if (this.w.push(q, .5, this.p.y + .06) || (f < 3 && q.y < this.p.y - 2)) break; continue; } q.y = terrain(q.x, q.z); const u = surface(q.x, q.z); if (this.w.push(q, .5, q.y + .06) || Math.min(u[0], u[1]) > .6 || (water(q.x, q.z) && this.w.top(q.x, q.z) < q.y + .3)) break; } if (f > bf + 1) { bf = f; yaw = a; } if (f >= 13 && i === 0) break; } return yaw; }
@@ -92,14 +93,17 @@ export class Skater {
     this.bt += dt; const p = this.p, v = this.v; v.y -= g * dt; const ox = p.x, oz = p.z; p.addScaledVector(v, dt); fence(p, ox, oz); const y = this.w.ground(p.x, p.z); if (p.y < y) { p.y = y; if (v.y < -2) this.ev('thud', -v.y); v.y = v.y < -3 ? -v.y * .22 : 0; const k = Math.exp(-dt * 2.6); v.x *= k; v.z *= k; } const h = this.w.push(p, .4, p.y + .1); if (h) { const vn = v.x * h.nx + v.z * h.nz; if (vn < 0) { v.x -= h.nx * vn * 1.4; v.z -= h.nz * vn * 1.4; } } this.normal(this.n);
     const b = this.b; b.v.y -= g * dt; b.p.addScaledVector(b.v, dt); const by = this.w.ground(b.p.x, b.p.z) + .04; if (b.p.y < by) { b.p.y = by; b.q.slerp(new T.Quaternion().setFromAxisAngle(UP, this.fy + 1.1), .14); b.v.y *= -.35; const k = Math.exp(-dt * 3); b.v.x *= k; b.v.z *= k; b.w.multiplyScalar(Math.exp(-dt * 5)); } const l = b.w.length(); if (l > .01) b.q.premultiply(new T.Quaternion().setFromAxisAngle(b.w.clone().divideScalar(l), l * dt)); this.fade = cl((this.bt - .8) / .22, 0, 1); if (this.bt > 1.05) this.reset();
   }
-  reset() { const q = this.rueck?.(); if (q) { this.wet = false; this.place(q.x, q.z, q.yaw, 9, q.y + .6); this.ev('respawn'); return; } const s = this.safe; let x = s.p.x, z = s.p.z; if (s.dach && !this.wet) { s.dach = false; this.place(x, z, this.yaw, 0, s.p.y + .3); if (this.w.dach) { this.yaw = this.free(x, z, s.yaw, true); this.v.set(Math.sin(this.yaw) * 4, 0, Math.cos(this.yaw) * 4); this.ev('respawn'); return; } } // freie Stelle suchen, Gehweg oder Straße bevorzugt
+  reset(fest) { const q = this.rueck?.(); if (q) { this.wet = false; this.place(q.x, q.z, q.yaw, 9, q.y + .6); this.ev('respawn'); return; } const s = this.safe; if (!fest && !G.tief && (!cellAt(s.p.x, s.p.z) || Math.hypot(s.p.x - this.p.x, s.p.z - this.p.z) > 600)) { /* nach einem Flug liegt der letzte feste Punkt weit weg: hier weiter */ const [a, b] = nearest(this.p.x, this.p.z), q = this.weg(a, b); s.p.set(q ? q[0] : a, terrain(q ? q[0] : a, q ? q[1] : b), q ? q[1] : b); s.yaw = q ? q[2] : this.yaw; s.dach = false; } let x = s.p.x, z = s.p.z; if (s.dach && !this.wet) { s.dach = false; this.place(x, z, this.yaw, 0, s.p.y + .3); if (this.w.dach) { this.yaw = this.free(x, z, s.yaw, true); this.v.set(Math.sin(this.yaw) * 4, 0, Math.cos(this.yaw) * 4); this.ev('respawn'); return; } } // freie Stelle suchen, Gehweg oder Straße bevorzugt
     for (let i = 0; i < 160; i++) { const a = i * 2.4, r = Math.sqrt(i) * .9, px = s.p.x + Math.cos(a) * r, pz = s.p.z + Math.sin(a) * r, q = V(px, terrain(px, pz), pz), u = surface(px, pz); if (Math.min(u[0], u[1]) < -.3 && inWorld(px, pz) && !water(px, pz) && !this.w.push(q, 1.3, q.y + .06)) { x = px; z = pz; break; } }
     const back = this.wet ? Math.PI : 0; this.wet = false; this.place(x, z, this.free(x, z, s.yaw + back), 6, Math.abs(s.p.y - terrain(x, z)) < 1.5 ? s.p.y + .5 : 1e9); this.ev('respawn'); }
   // Ankunft an einem frei gewählten Punkt: auf den nächsten Weg setzen
   arrive(x, z, yaw, exact) {
     [x, z] = nearest(x, z);
-    if (!exact) { let bd = 1e9, b = null; for (const w of waysNear(x, z, 110)) { if (w[0] === 'steps' || w[0].startsWith('trunk') || w[4]) continue; const a = w[3]; for (let i = 0; i < a.length - 2; i += 2) { const x0 = a[i] / 10, z0 = a[i + 1] / 10, dx = a[i + 2] / 10 - x0, dz = a[i + 3] / 10 - z0, t = cl(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) + (w[0] === 'path' ? 8 : 0); if (d < bd && inWorld(x0 + dx * t, z0 + dz * t)) { bd = d; b = [x0 + dx * t, z0 + dz * t, Math.atan2(dx, dz)]; } } } if (b) { [x, z] = b; yaw = yaw ?? b[2]; } }
-    this.safe.p.set(x, terrain(x, z), z); this.safe.yaw = yaw ?? 0; this.safe.dach = false; this.reset(); this.v.set(0, 0, 0); }
+    if (!exact) { const b = this.weg(x, z); if (b) { [x, z] = b; yaw = yaw ?? b[2]; } }
+    this.safe.p.set(x, terrain(x, z), z); this.safe.yaw = yaw ?? 0; this.safe.dach = false; this.reset(true); this.v.set(0, 0, 0); }
+  // Nächster Weg im Umkreis: [x, z, Richtung]
+  weg(x, z) {
+    let bd = 1e9, b = null; for (const w of waysNear(x, z, 110)) { if (w[0] === 'steps' || w[0].startsWith('trunk') || w[4]) continue; const a = w[3]; for (let i = 0; i < a.length - 2; i += 2) { const x0 = a[i] / 10, z0 = a[i + 1] / 10, dx = a[i + 2] / 10 - x0, dz = a[i + 3] / 10 - z0, t = cl(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) + (w[0] === 'path' ? 8 : 0); if (d < bd && inWorld(x0 + dx * t, z0 + dz * t)) { bd = d; b = [x0 + dx * t, z0 + dz * t, Math.atan2(dx, dz)]; } } } return b; }
   flight(dt, i) {
     this.air += dt; const w = this.w, v = this.v; this.hold -= dt; if (!i.jump) this.hold = 0; v.y -= (v.y > 0 ? this.hold > 0 ? TUNE.gHold : TUNE.gUp : TUNE.gDown) * dt; if (this.jb > 0 && this.coy > 0) { this.pop(1); return; }
     // Lenken biegt die Flugbahn und dreht die Figur
@@ -118,6 +122,7 @@ export class Skater {
     if (this.airN > 0 && hs > 3) { const k = Math.min(1.35, 1 + 1.4 * Math.min(2, this.airN) / hs); v.multiplyScalar(k); } this.imp = this.air > .3 ? cl(vn * .11, 0, 1) : 0; this.mode = 'ground'; this.n.copy(n); if (this.air > .22) this.ev('land', vn, this.airN); this.wasRamp = null; if (sw) { const e = this.spin >= 0 ? 1 : -1; this.yaw += Math.PI * e; this.revVis -= Math.PI * e; }
   }
   schweben(dt, i) { schweben(this, dt, i); }
+  fliegen(dt, i) { fliegen(this, dt, i); }
   // Geländer ziehen das Brett magnetisch an
   tryGrind() {
     const p = this.p, cx = Math.floor(p.x / 8), cz = Math.floor(p.z / 8), hs = Math.hypot(this.v.x, this.v.z); if (hs < .9) return false; let best = null, bd = 1.25;
@@ -155,10 +160,11 @@ export class Skater {
     if (air) { const a = this.air, up_ = this.popT > 0 ? this.popT / .22 : 0, tk = cl(this.v.y > -2 ? 1 : 1 - (-2 - this.v.y) / 5, .15, 1); bp = -.55 * up_ * (this.pendOllie || this.trick ? 1 : 0); t.hy = .80 - .16 * tk; t.pitch = .42; t.ax = .42; t.ay = .06 + .1 * tk; t.az = .10; t.bx = .42; t.by = .04 + .1 * tk; t.bz = .02; t.ly = DECK + up_ * .13; t.lp = -.3 * up_; t.lyaw = -.9; rate = 17;
       if (this.trick) { const { t: tt, d } = this.trick, k = ease(cl(tt / d[3], 0, 1)), l = Math.sin(cl(tt / d[3], 0, 1) * Math.PI); br = d[1] * k * Math.PI * 2; by = d[2] * k * Math.PI * 2; bo = -.05 * l; t.ly = DECK + .24 * l; t.ry = DECK + .22 * l; t.lx = -.03 - (d[1] > 0 ? -.10 : .10) * l; t.hy += .07 * l; t.lz = .20; t.rz = -.22; rate = 24; }
       if (this.grab) { const [, S, gx, gz] = this.grab.d; t.hy = .56; t.pitch = .95; t.bend = .35; const [a1, b1, c1] = r.toChest(S, gx, DECK + .01, gz); if (S === 'L') { t.ax = a1; t.ay = b1; t.az = c1; t.bx = .5; t.by = .28; } else { t.bx = a1; t.by = b1; t.bz = c1; t.ax = .5; t.ay = .28; } br = (gx > 0 ? -.25 : .25); if (Math.abs(gz) > .2) bp = gz > 0 ? .25 : -.25; rate = 15; } }
-    if (this.mode === 'schirm') { haltung(this, t); rate = 7; kunstflug(this, root); }
+    if (this.mode === 'schirm') { haltung(this, t); rate = 7; kunstflug(this, root); } const flz = this.mode === 'flieger'; if (flz) { lage(this, root, t, dt); up.copy(UP); rate = 14; }
     if (this.mode === 'bail') { // Sturz: Körper löst sich vom Brett
       const e = this.bt, k = cl(e / .45, 0, 1), w = Math.exp(-e * 1.6); const fy = this.fy, nn = this.n, ff = V(Math.sin(fy), 0, Math.cos(fy)).addScaledVector(nn, -Math.sin(fy) * nn.x - Math.cos(fy) * nn.z).normalize(); root.quaternion.setFromRotationMatrix(m.makeBasis(V().crossVectors(nn, ff), nn, ff)); up.copy(UP); const fl = Math.sin(e * 11) * w; Object.assign(t, { hx: 0, hy: .80 * (1 - k) + .19 * k, hz: .1, hyaw: -.5 * (1 - k) + .35 * Math.sin(e * 3) * w, cyaw: .25 * Math.sin(e * 4) * w, pitch: .3 + 1.18 * k, bend: -.12, roll: .5 * k * w + fl * .3, lean: 0, head: .5 * k, nod: -.3 * k, lx: .16 + fl * .12, ly: .08 + .30 * Math.abs(fl) * k + .1, lz: -.1 - .62 * k, lyaw: .3, lp: 1.25 * k, rx: -.17 + fl * .1, ry: .08 + .34 * Math.abs(Math.cos(e * 9)) * w * k + .08, rz: .05 - .72 * k, ryaw: -.3, rp: 1.25 * k, ax: .30 + fl * .15, ay: .30 * k + fl * .2, az: .30, bx: .34 - fl * .1, by: .22 * k - fl * .2, bz: .28 }); rate = 14; }
     r.pose(t, dt, rate, up); const b = B.g; if (this.mode === 'bail') { const iq = root.quaternion.clone().invert(); b.position.copy(this.b.p).sub(root.position).applyQuaternion(iq); b.quaternion.copy(iq.multiply(new T.Quaternion().setFromAxisAngle(UP, this.yaw)).multiply(this.b.q)); B.body.rotation.set(0, 0, 0); this.bpS = 0; } else { b.quaternion.identity(); this.bpS = (this.bpS || 0) + (bp - (this.bpS || 0)) * (1 - Math.exp(-dt * 20)); const pz = bp < 0 ? -.205 : .205, a = this.bpS; b.position.set(0, bo + Math.sin(Math.abs(a)) * .205 * (this.mode === 'ground' || gr ? 1 : .7), 0); B.body.rotation.set(a, by, br - this.lean * .28, 'YXZ'); }
+    if (flz) { brett(b); B.body.rotation.set(0, 0, 0); }
     for (const w of B.wheels) w.rotation.order = 'ZYX', w.rotation.y = this.roll / .027;
   }
 }

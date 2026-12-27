@@ -46,13 +46,13 @@ export class Stream {
   push(c, k, f) { c[k + 'S'] = 1; this.tasks.push({ c, k, f }); }
   update(x, z, vx = 0, vz = 0, ms = 3) {
     if (G.tief && !G.tief.da) return;
-    this.p = [x, z]; this.origin(x, z); const now = performance.now(), Q = this.Q, ax = x + vx * 3, az = z + vz * 3;
+    this.p = [x, z]; this.origin(x, z); const now = performance.now(), Q = this.Q, ax = x + vx * 3, az = z + vz * 3, fe = this.fern || 0; // fe: aus der Höhe und bei hohem Tempo lohnen Möbel und Reben nicht
     if (this.mip && (now - this.mip > 350 || !this.busy || this.force)) { mipTiles(this.r); for (const c of this.newTiles) if (!c.dead) U.loaded.value[c.k] = 1; this.newTiles = []; this.mip = 0; }
     if (this.busy < 4) { let b = null, bd = 1e9; for (const c of this.cells) if (!c.dead && c.st === 0 && !(c.wait > now)) { const d = Math.min(this.dist(c, x, z), this.dist(c, ax, az) + 30); if (d < bd) { bd = d; b = c; } } if (b) this.load(b); }
     for (const c of this.cells) { if (c.dead || !c.ready) continue; const d = Math.min(this.dist(c, x, z), this.dist(c, ax, az) + 60);
       if (!c.bldS && d < Q.rb && !c.ask) { c.ask = 1; this.crew.run({ bld: 1, buf: c.buf, cx: c.cx, cz: c.cz }).then(o => { c.ask = 0; if (!c.dead) this.push(c, 'bld', () => this.h.bld.on(c, o.bld)); }, e => { c.ask = 0; console.warn(e); }); } else if (c.bldS === 2 && d > Q.rb + 90) { if (c.propS) this.off(c, 'prop'); this.off(c, 'bld'); }
-      if (!c.propS && d < Q.rp && c.bldS === 2 && this.ringed(c)) this.push(c, 'prop', () => this.h.prop.on(c)); else if (c.propS === 2 && d > Q.rp + 90) this.off(c, 'prop');
-      if (!c.vineS && d < Q.rv && !c.askV) { c.askV = 1; this.crew.run({ vine: 1, buf: c.buf, cx: c.cx, cz: c.cz }).then(o => { c.askV = 0; if (!c.dead) this.push(c, 'vine', () => this.h.vine.on(c, o.vine)); }, () => { c.askV = 0; }); } else if (c.vineS === 2 && d > Q.rv + 90) this.off(c, 'vine'); }
+      if (!c.propS && d + fe < Q.rp && c.bldS === 2 && this.ringed(c)) this.push(c, 'prop', () => this.h.prop.on(c)); else if (c.propS === 2 && d + fe > Q.rp + 90) this.off(c, 'prop');
+      if (!c.vineS && d + fe < Q.rv && !c.askV) { c.askV = 1; this.crew.run({ vine: 1, buf: c.buf, cx: c.cx, cz: c.cz }).then(o => { c.askV = 0; if (!c.dead) this.push(c, 'vine', () => this.h.vine.on(c, o.vine)); }, () => { c.askV = 0; }); } else if (c.vineS === 2 && d + fe > Q.rv + 90) this.off(c, 'vine'); }
     if (this.tasks.length > 1) { const o = { bld: 0, prop: 40, vine: 90 }; const s = t => t.g ? -1 : this.dist(t.c, x, z) + o[t.k]; this.tasks.sort((a, b) => s(a) - s(b)); } this.work(ms);
     if (this.waiters.length) this.waiters = this.waiters.filter(w => { const f = this.near(w.x, w.z, w.r); w.cb?.(f); if (f >= 1) { w.ok(); return false; } return true; });
   }
