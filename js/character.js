@@ -16,11 +16,13 @@ export async function loadCharacter() {
 }
 class Rider {
   constructor(g, mats, B) {
-    this.root = new T.Group(); this.I = {}; B.forEach((b, i) => this.I[b.n] = i); this.rest = B.map(b => V(...b.o)); this.bones = B.map(b => { const o = new T.Bone(); o.name = b.n; return o; });
+    this.B = B; this.root = new T.Group(); this.I = {}; B.forEach((b, i) => this.I[b.n] = i); this.rest = B.map(b => V(...b.o)); this.bones = B.map(b => { const o = new T.Bone(); o.name = b.n; return o; });
     const inv = this.rest.map(r => new T.Matrix4().makeTranslation(-r.x, -r.y, -r.z)), sk = new T.Skeleton(this.bones, inv); this.mesh = new T.SkinnedMesh(g, mats); for (const b of this.bones) this.root.add(b); this.root.add(this.mesh); this.mesh.bind(sk, new T.Matrix4()); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.P = B.map(() => V()); this.Q = B.map(() => Q()); this.par = B.map(b => b.p); this.board = makeBoard(); this.root.add(this.board.g); this.c = null; this.g = V(0, 1, 0);
     const R = this.rest, I = this.I, L = (a, b) => R[I[a]].distanceTo(R[I[b]]); this.len = { th: L('L_Thigh', 'L_Calf'), sh: L('L_Calf', 'L_Foot'), ua: L('L_UpperArm', 'L_Forearm'), fa: L('L_Forearm', 'L_Hand') };
   }
+  // Zweite Figur mit eigenen Knochen und eigenem Material (Geisterfahrer)
+  doppel(mats) { return new Rider(this.mesh.geometry, mats, this.B); }
   vergolden(an) { this.board.gold(an); }
   child(n, q) { const i = this.I[n], p = this.par[i]; this.P[i].copy(this.rest[i]).sub(this.rest[p]).applyQuaternion(this.Q[p]).add(this.P[p]); this.Q[i].copy(q); }
   limb(a, b, c, target, pole, l1, l2, f0, qEnd) { const { I, P, Q: QQ, rest: R } = this, ia = I[a], ib = I[b], ic = I[c], h = P[ia], d = target.clone().sub(h); let L = d.length(); const M = (l1 + l2) * .995; if (L > M) { d.multiplyScalar(M / L); L = M; } if (L < .12) { d.set(0, -.12, 0); L = .12; } const u = d.clone().divideScalar(L), a1 = (l1 * l1 - l2 * l2 + L * L) / (2 * L), hh = Math.sqrt(Math.max(0, l1 * l1 - a1 * a1)), pp = pole.clone().addScaledVector(u, -pole.dot(u)).normalize(); P[ib].copy(h).addScaledVector(u, a1).addScaledVector(pp, hh); P[ic].copy(h).add(d);
