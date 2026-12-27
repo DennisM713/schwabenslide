@@ -1,4 +1,4 @@
-# Beutelsbach Skate
+# Schwabenslide
 
 Arcade-Skatespiel in 3D durch echte Orte: Weinstadt-Beutelsbach und das Remstal, Stuttgart, Geislingen an der Steige und Bad Überkingen. Läuft im Browser, am Handy im Querformat und am Computer.
 

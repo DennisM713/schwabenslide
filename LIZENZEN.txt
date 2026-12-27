@@ -1,4 +1,4 @@
-Beutelsbach Skate: verwendete Daten und Werke
+Schwabenslide: verwendete Daten und Werke
 
 Gelände, Luftbilder, Gebäude: Datenquelle LGL, www.lgl-bw.de, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), Daten bearbeitet
 Wege und Orte: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright)
