@@ -133,7 +133,7 @@ export class Post {
     const V = `varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`, m = (f, u) => new T.ShaderMaterial({ vertexShader: V, fragmentShader: `varying vec2 vUv;` + f, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
     this.down = m(`uniform sampler2D t;uniform vec2 p;uniform float k;void main(){vec3 c=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)c+=min(texture2D(t,vUv+vec2(i,j)*p).rgb,vec3(14.));c/=9.;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*mix(1.,smoothstep(1.0,2.6,l),k),1.);}`, { t: { value: null }, p: { value: new T.Vector2() }, k: { value: 0 } });
     this.blur = m(`uniform sampler2D t;uniform vec2 p;void main(){vec3 c=texture2D(t,vUv).rgb*.227;float w[4];w[0]=.195;w[1]=.122;w[2]=.054;w[3]=.016;for(int i=0;i<4;i++){vec2 o=p*(float(i)+1.);c+=(texture2D(t,vUv+o).rgb+texture2D(t,vUv-o).rgb)*w[i];}gl_FragColor=vec4(c,1.);}`, { t: { value: null }, p: { value: new T.Vector2() } });
-    this.fin = m(`uniform sampler2D t,b1,b2;uniform vec2 p;uniform float sp,time,fade,ex;
+    this.fin = m(`uniform sampler2D t,b1,b2;uniform vec2 p;uniform float sp,time,fade,ex;uniform vec4 look;
       vec3 agx(vec3 c){const mat3 a=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
        c=a*c;c=clamp(log2(max(c,1e-6)),-12.47393,4.026069);c=(c+12.47393)/16.5;vec3 x=c*c,x4=x*x;c=15.5*x4*x-40.14*x4*c+31.96*x4-6.868*x*c+.4298*x+.1191*c-.00232;
        float l=dot(c,vec3(.2126,.7152,.0722));c=pow(max(c,0.),vec3(1.20))*1.06;l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*1.24;
@@ -141,8 +141,8 @@ export class Post {
       void main(){vec2 d=vUv-.5;float r=dot(d,d);vec3 c=texture2D(t,vUv).rgb;
        vec3 n=(texture2D(t,vUv+vec2(p.x,0.)).rgb+texture2D(t,vUv-vec2(p.x,0.)).rgb+texture2D(t,vUv+vec2(0.,p.y)).rgb+texture2D(t,vUv-vec2(0.,p.y)).rgb)*.25;c=max(c+clamp(c-n,-.25,.25)*.45,0.);
        if(sp>.01){vec3 s=c;for(int i=1;i<6;i++)s+=texture2D(t,vUv-d*float(i)*.012*sp).rgb;c=mix(c,s/6.,smoothstep(.06,.4,r)*.85);}
-       c+=texture2D(b1,vUv).rgb*.10+texture2D(b2,vUv).rgb*.09; c*=ex; c=agx(c); c*=1.-r*.28; c+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.011; gl_FragColor=vec4(c*(1.-fade),1.);}`,
-      { t: { value: null }, b1: { value: null }, b2: { value: null }, p: { value: new T.Vector2() }, sp: { value: 0 }, time: U.time, fade: { value: 0 }, ex: { value: 1.22 } });
+       c+=texture2D(b1,vUv).rgb*.10+texture2D(b2,vUv).rgb*.09; c*=ex; c=agx(c); c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,look.x);c=(c-.46)*look.y+.46;c*=vec3(1.+look.z,1.+look.z*.25,1.-look.z*1.4);c*=1.-r*look.w; c=clamp(c,0.,1.); c*=1.-r*.28; c+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.011; gl_FragColor=vec4(c*(1.-fade),1.);}`,
+      { t: { value: null }, b1: { value: null }, b2: { value: null }, p: { value: new T.Vector2() }, sp: { value: 0 }, time: U.time, fade: { value: 0 }, ex: { value: 1.22 }, look: { value: new T.Vector4(1, 1, 0, 0) } });
   }
   size(w, h) {
     for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) this[k]?.dispose(); const o = { type: T.HalfFloatType, depthBuffer: false }, q = (d) => new T.WebGLRenderTarget(Math.max(1, w / d | 0), Math.max(1, h / d | 0), o);

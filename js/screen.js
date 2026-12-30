@@ -6,8 +6,8 @@ export class Stage {
     const go = () => this.layout(), late = () => { go(); setTimeout(go, 150); setTimeout(go, 500); }; addEventListener('resize', late); addEventListener('orientationchange', late); screen.orientation?.addEventListener?.('change', late); this.ro = new ResizeObserver(go); this.ro.observe(R);
     let was = false; for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, () => { const n = this.full; if (n) this.ever = true; if (was && !n) onLeave(); was = n; late(); this.cb?.(); });
     // Wischen, Zoomen und langes Drücken gehören dem Spiel, nicht dem Browser
-    const free = e => D.body.classList.contains('paused') || e.target.closest?.('#menu,#result,#karte'); el.addEventListener('touchmove', e => { if (!free(e) && e.cancelable) e.preventDefault(); }, { passive: false }); el.addEventListener('touchstart', e => { if (!free(e) && !e.target.closest('#tb') && e.cancelable) e.preventDefault(); }, { passive: false });
-    if (mobile) for (const e of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart']) D.addEventListener(e, x => { if (!x.target.closest?.('#url')) x.preventDefault(); });
+    const free = e => D.body.classList.contains('paused') || e.target.closest?.('#menu,#result,#karte,#fbild'); el.addEventListener('touchmove', e => { if (!free(e) && e.cancelable) e.preventDefault(); }, { passive: false }); el.addEventListener('touchstart', e => { if (!free(e) && !e.target.closest('#tb') && e.cancelable) e.preventDefault(); }, { passive: false });
+    if (mobile) for (const e of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart']) D.addEventListener(e, x => { if (!x.target.closest?.('#url,#fbild')) x.preventDefault(); });
   }
   // Die Claude-App und iPhones bieten Seiten kein Vollbild an; dort bleibt deren Leiste stehen
   get can() { return !this.no && !!((R.requestFullscreen && D.fullscreenEnabled) || (R.webkitRequestFullscreen && D.webkitFullscreenEnabled)); }
