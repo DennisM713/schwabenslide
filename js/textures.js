@@ -67,6 +67,14 @@ export function facadeArrays(n = 256) {
   const mk = (d, srgb) => { const t = new T.DataArrayTexture(d, n, n, L); t.format = T.RGBAFormat; if (srgb) t.colorSpace = T.SRGBColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
   return [mk(A, true), mk(M, false)];
 }
+// Kahle Zweige im Winter: art 0 Laubbaum, 2 Rebe, 3 niedriger Baum
+export function zweigTex(kind, n = 256) {
+  const [c, g] = cv(n), r = rng(kind * 57 + 11), s = n / 256; g.scale(s, s); g.lineCap = 'round'; const ton = () => { const q = .75 + r() * .5; return `rgb(${98 * q | 0},${92 * q | 0},${84 * q | 0})`; };
+  const ast = (x, y, a, l, w, t) => { if (t < 0 || l < 5) return; let px = x, py = y; g.strokeStyle = ton(); for (let i = 0; i < 4; i++) { a += (r() - .5) * .5; const nx = px + Math.cos(a) * l / 4, ny = py + Math.sin(a) * l / 4; g.lineWidth = w * (1 - i * .16); g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke(); px = nx; py = ny; if (i) ast(px, py, a + (r() < .5 ? -1 : 1) * (.45 + r() * .5), l * (.45 + r() * .2), w * .62, t - 1); } };
+  if (kind === 2) { for (let i = 0; i < 7; i++) ast(30 + i * 33, 235 - r() * 30, -1.57 + (r() - .5) * .7, 120 + r() * 80, 4.2, 1); } else for (let i = 0; i < 4; i++) ast(128, 128, i * 1.57 + r() * .8, 92 + r() * 30, 3.8, 2);
+  const im = g.getImageData(0, 0, n, n), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 92; d[i + 1] = 80; d[i + 2] = 68; d[i + 3] = 0; } for (let y = 0; y < n / 14; y++) for (let x = 0; x < n / 14; x++) { const i = (y * n + x) * 4, q = .8 + r() * .4; d[i] = 88 * q; d[i + 1] = 74 * q; d[i + 2] = 60 * q; d[i + 3] = 255; }
+  const t = new T.DataTexture(new Uint8Array(d), n, n, T.RGBAFormat); t.colorSpace = T.SRGBColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 export function leafTex(kind, n = 256) { // Laubbüschel mit Alpha
   const [c, g] = cv(n), r = rng(kind * 91 + 3), s = n / 256; g.scale(s, s);
   const N = kind === 1 ? 300 : kind === 2 ? 95 : 460; const pal = [[78, 98, 46], [92, 112, 54], [62, 82, 40], [108, 124, 64]], pc = [[40, 66, 38], [52, 80, 46], [34, 56, 34], [62, 90, 52]], pv = [[72, 98, 42], [90, 114, 50], [58, 82, 36], [108, 126, 60]], P = kind === 1 ? pc : kind === 2 ? pv : pal;

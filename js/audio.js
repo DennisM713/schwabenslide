@@ -19,6 +19,7 @@ export class Sound {
   arcade(e, a, b) {
     // Trauben: höchstens sechs Töne je Sekunde, im Lauf nach oben, danach leise auf und ab; Tonart folgt dem Musiktitel
     if (e === 'grape') { const d = this.seit('grape'), dicht = a > 8; if (!b && d < (dicht ? .165 : .085)) return true; this.merk('grape'); const n = PENTA.length, k = a < n ? a : (q => q < n - 3 ? n - 1 - q : 2 + q - (n - 3))((this.lauf = ((this.lauf ?? -1) + 1) % ((n - 3) * 2))), f = 293.66 * Math.pow(2, (((this.ton - 2 + 18) % 12) - 6 + PENTA[Math.max(0, Math.min(n - 1, k))]) / 12), v = (b ? .12 : dicht ? .055 : .10); this.tone(f, 0, .20, v, 'triangle'); this.tone(f * 2, .008, .10, v * .22); if (b) for (let i = 0; i < 3; i++) this.tone(f * [1.25, 1.5, 2][i], .05 + i * .055, .32, .065, 'triangle'); return true; }
+    if (e === 'wuff') { const v = .3 * Math.max(.15, 1 - a / 26), f = 330 + Math.random() * 90; for (const [t, k] of [[0, 1], [.19, 1.08]]) { this.tone(f * k, t, .10, v, 'sawtooth', f * .5); this.tone(f * 2.1 * k, t, .07, v * .4, 'triangle', f); } return true; }
     if (e === 'power') { [392, 494, 587, 784].forEach((f, i) => { this.tone(f, i * .06, .34, .10, 'triangle'); this.tone(f * 2, i * .06, .16, .018); }); return true; }
     // Turbo: Luftschub mit warmem Ton darunter; kurz hintereinander deutlich leiser
     if (e === 'boost') { const v = Math.min(1, .38 + this.seit('boost') * .16); this.merk('boost'); this.zisch(260, 1000, 420, .75, 1.5 * v); this.tone(82, 0, .5, .22 * v, 'triangle', 165); return true; }

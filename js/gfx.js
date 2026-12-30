@@ -1,22 +1,23 @@
 // Renderer-Grundlagen: Himmel, Licht, Dunst, Luftbildkacheln, Nachbearbeitung
 import * as T from 'three';
-import { REG, N } from './assets.js';
+import { REG, N, holen } from './assets.js';
 const az = 109 * Math.PI / 180, el = 38 * Math.PI / 180;
 export const SUN = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 export const U = { time: { value: 0 }, tiles: { value: null }, base: { value: null }, base2: { value: null }, loaded: { value: new Float32Array(N * N) }, win: { value: new T.Vector2(1e6, 1e6) }, surf: { value: null }, hmap: { value: null }, nmap: { value: null }, detail: { value: null }, sun: { value: SUN }, eye: { value: new T.Vector3() }, org: { value: new T.Vector3() }, fern: { value: null }, fernH: { value: null }, blk: { value: null } };
 // Licht und Wetter: von wetter.js je Bild gesetzt, gilt für alle Materialien. Startwerte = Vormittag bei klarem Himmel
 export const NL = 8; // so viele Laternen beleuchten gleichzeitig die Umgebung
-export const LICHT = { uSonne: { value: SUN.clone() }, uStreu: { value: new T.Color(1.05, .903, .714) }, uStreuK: { value: .45 }, uUml: { value: new T.Color(1, 1, 1) }, uWet: { value: new T.Vector4(0, 0, -999, 0) }, uNeb: { value: new T.Vector3(0, 45, 0) }, uNacht: { value: 0 }, uFen: { value: 0 }, uLN: { value: 0 }, uL: { value: Array.from({ length: NL }, () => new T.Vector4()) }, uLF: { value: new T.Color(1, .60, .27) }, uKopf: { value: new T.Vector4() }, uKopfD: { value: new T.Vector3(0, 0, -1) } };
+export const LICHT = { uSonne: { value: SUN.clone() }, uStreu: { value: new T.Color(1.05, .903, .714) }, uStreuK: { value: .45 }, uUml: { value: new T.Color(1, 1, 1) }, uWet: { value: new T.Vector4(0, 0, -999, 0) }, uJahr: { value: new T.Vector4(0, 0, 0, 0) }, uNeb: { value: new T.Vector3(0, 45, 0) }, uNacht: { value: 0 }, uFen: { value: 0 }, uLN: { value: 0 }, uL: { value: Array.from({ length: NL }, () => new T.Vector4()) }, uLF: { value: new T.Color(1, .60, .27) }, uKopf: { value: new T.Vector4() }, uKopfD: { value: new T.Vector3(0, 0, -1) } };
 export const TAG = { uS: SUN.clone(), uM: new T.Vector3(0, -1, 0), uZen: new T.Color(.095, .25, .60), uHor: new T.Color(.60, .74, .90), uDun: new T.Color(.80, .85, .90), uGl: new T.Color(1, .72, .42), uAb: new T.Color(0, 0, 0), uWf: new T.Color(1.02, 1, .98), uDeck: 0, uStern: 0, uHell: 1, uTr: 0, uFc: new T.Color(.397, .521, .672) };
 export const HIMMEL = Object.fromEntries(Object.entries(TAG).map(([k, v]) => [k, { value: v.clone ? v.clone() : v }]));
 // Jedes Material bekommt diese Größen mit; der Programmschlüssel bleibt der des eigentlichen Umbaus
 { const leer = s => { Object.assign(s.uniforms, LICHT); }; Object.defineProperty(T.Material.prototype, 'onBeforeCompile', { configurable: true, get() { return this._umbau || leer; }, set(f) { const w = (s, r) => { Object.assign(s.uniforms, LICHT); f.call(this, s, r); }; w.toString = () => f.toString(); this._umbau = w; } }); }
 { const K = T.ShaderChunk; K.envmap_physical_pars_fragment = '#ifdef USE_ENVMAP\nuniform vec3 uUml;\n#endif\n' + K.envmap_physical_pars_fragment.replaceAll('* envMapIntensity;', '* envMapIntensity * uUml;');
-  K.lights_physical_pars_fragment = `uniform vec4 uWet; uniform float uNacht; uniform int uLN; uniform vec4 uL[${NL}],uKopf; uniform vec3 uLF,uKopfD;\n` + K.lights_physical_pars_fragment;
+  K.lights_physical_pars_fragment = `uniform vec4 uWet,uJahr; uniform float uNacht; uniform int uLN; uniform vec4 uL[${NL}],uKopf; uniform vec3 uLF,uKopfD;\n` + K.lights_physical_pars_fragment;
   // Schnee auf allem, was nach oben zeigt (ab der Schneegrenze uWet.z), und Nässe: dunkler und glänzender
   K.lights_physical_fragment = `#if defined(USE_FOG)&&!defined(OHNE_W)
    if(uWet.x+uWet.y>.004){ vec3 wn=(vec4(normal,0.)*viewMatrix).xyz; float wy=vFogW.y+cameraPosition.y, so=uWet.x*smoothstep(uWet.z-16.,uWet.z+16.,wy), nk=uWet.y*clamp(wn.y*1.3+.4,0.,1.), pf=0.;
    #ifdef W_BODEN
+    if(uJahr.z>.01) so=max(so,uWet.x*uJahr.z*(1.-aw)*smoothstep(.57,.66,vn(xz*.055)*.55+big*.5+smoothstep(uWet.z-170.,uWet.z,wy)*.30));
     so*=mix(1.,.16+.62*smoothstep(.34,.66,big),aw)*(1.-wt); pf=aw*smoothstep(.47,.60,vn(xz*.23+5.)*.6+big*.4); nk*=1.-wt;
    #endif
    #ifdef OHNE_S
@@ -123,7 +124,7 @@ export function putFern(renderer, l, ims, h) { // ims = Bild in allen Verkleiner
   auf(U.fernH.value); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, l, 129, 129, 1, gl.RED, gl.FLOAT, h); auf(U.fern.value); ims.forEach((m, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, l, m.width, m.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, m)); renderer.state.unbindTexture?.();
 }
 export async function tex(url, srgb = true, rep = false) {
-  const r = await fetch(url), im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), t = new T.Texture(im); t.flipY = false; if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const r = await holen(url), im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), t = new T.Texture(im); t.flipY = false; if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 // HDR-Ziel, Bloom, Tonemapping, Farbkorrektur
 export class Post {

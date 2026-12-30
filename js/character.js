@@ -14,11 +14,11 @@ export async function loadCharacter() {
   const ohne = { OHNE_W: '' }, mats = [new T.MeshStandardMaterial({ map: bc, normalMap: bn, roughness: .82 }), new T.MeshStandardMaterial({ map: hc, normalMap: hn, roughness: .62 }), new T.MeshStandardMaterial({ map: op, alphaTest: .35, side: T.DoubleSide, roughness: .8 })]; for (const m of mats) m.defines = { ...m.defines, ...ohne }; for (const m of mats) if (m.normalMap) m.normalScale.set(.9, -.9);
   return new Rider(g, mats, d.bones);
 }
-class Rider {
-  constructor(g, mats, B) {
+export class Rider {
+  constructor(g, mats, B, brett = true) {
     this.B = B; this.root = new T.Group(); this.I = {}; B.forEach((b, i) => this.I[b.n] = i); this.rest = B.map(b => V(...b.o)); this.bones = B.map(b => { const o = new T.Bone(); o.name = b.n; return o; });
     const inv = this.rest.map(r => new T.Matrix4().makeTranslation(-r.x, -r.y, -r.z)), sk = new T.Skeleton(this.bones, inv); this.mesh = new T.SkinnedMesh(g, mats); for (const b of this.bones) this.root.add(b); this.root.add(this.mesh); this.mesh.bind(sk, new T.Matrix4()); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
-    this.P = B.map(() => V()); this.Q = B.map(() => Q()); this.par = B.map(b => b.p); this.board = makeBoard(); this.root.add(this.board.g); this.c = null; this.g = V(0, 1, 0);
+    this.P = B.map(() => V()); this.Q = B.map(() => Q()); this.par = B.map(b => b.p); if (brett) { this.board = makeBoard(); this.root.add(this.board.g); } this.c = null; this.g = V(0, 1, 0);
     const R = this.rest, I = this.I, L = (a, b) => R[I[a]].distanceTo(R[I[b]]); this.len = { th: L('L_Thigh', 'L_Calf'), sh: L('L_Calf', 'L_Foot'), ua: L('L_UpperArm', 'L_Forearm'), fa: L('L_Forearm', 'L_Hand') };
   }
   // Zweite Figur mit eigenen Knochen und eigenem Material (Geisterfahrer)

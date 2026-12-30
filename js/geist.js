@@ -7,13 +7,13 @@ const cl = (v, a, b) => v < a ? a : v > b ? b : v, V = (x = 0, y = 0, z = 0) => 
 const SEITE = 'https://dennism713.github.io/schwabenslide/', OHNE_LINK = '', LAGER = 'beutelsbach-geister', TAKT = .2;
 // --- Lage entlang der Rennstrecke: s = Meter ab Start, q = seitlicher Abstand ---
 const LINIEN = new WeakMap();
-function linie(P) {
+export function linie(P) {
   let L = LINIEN.get(P); if (L) return L; const n = P.length, s = new Float64Array(n), N = [];
   for (let i = 0; i < n; i++) { if (i) s[i] = s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; N.push([-(b[1] - a[1]) / l, (b[0] - a[0]) / l]); }
   L = { P, s, N, l: s[n - 1] }; LINIEN.set(P, L); return L;
 }
 function stueck(L, s) { let a = 0, b = L.s.length - 2; while (a < b) { const m = a + b + 1 >> 1; if (L.s[m] <= s) a = m; else b = m - 1; } return a; }
-function punkt(L, s, q) {
+export function punkt(L, s, q) {
   s = cl(s, 0, L.l); const i = stueck(L, s), t = (s - L.s[i]) / (L.s[i + 1] - L.s[i] || 1), A = L.P[i], B = L.P[i + 1], a = L.N[i], b = L.N[i + 1]; let nx = a[0] + (b[0] - a[0]) * t, nz = a[1] + (b[1] - a[1]) * t; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
   return [A[0] + (B[0] - A[0]) * t + nx * q, A[1] + (B[1] - A[1]) * t + nz * q, nx, nz];
 }
