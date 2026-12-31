@@ -1,6 +1,7 @@
 // Rechenarbeit je Kachel: entpacken, Normalen, Häuser, Bäume und Reben. Läuft im Worker, notfalls im Hauptprozess.
 import { ShapeUtils, Vector2 } from '../lib/three.module.min.js';
 import { paket } from './paket.js';
+import { wege } from './wege.js';
 const C = 256, SC = 384, Y0 = 240;
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 async function unpack(buf) {
@@ -19,13 +20,13 @@ const sampler = (h, X, Z) => (x, z) => { let u = x - X - .5, v = z - Z - .5; u =
 const belag = (s, X, Z) => (x, z) => { const k = (Math.max(0, Math.min(SC - 1, (z - Z) * 1.5 | 0)) * SC + Math.max(0, Math.min(SC - 1, (x - X) * 1.5 | 0))) * 4; return [(s[k] - 128) / 16, (s[k + 1] - 128) / 16, s[k + 2] / 32]; };
 export async function run(m) {
   if (m.pack) { const parts = await paket(m.pack); return [{ parts }, parts]; }
-  const S = await unpack(m.buf), X = m.cx * C, Z = m.cz * C, h = heights(S[0]), out = { cx: m.cx, cz: m.cz }, move = [], T = sampler(h, X, Z);
+  const S = await unpack(m.buf), X = m.cx * C, Z = m.cz * C, h = m.h || heights(S[0]), out = { cx: m.cx, cz: m.cz }, move = [], sf = m.base || m.bld ? m.s || surfaces(S[1]) : null, f = m.base ? JSON.parse(new TextDecoder().decode(S[3])) : null; if (m.weg) try { wege(m.weg, X, Z, h, S[2], sf, f); } catch (e) { console.warn('Straßen', e); } const T = sampler(h, X, Z);
   if (m.base) {
     const veg = S[2], nm = new Uint8Array(C * C * 4), bb = new Float32Array(32);
     for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const k = z * C + x, a = x === 0 ? 2 * (h[k] - h[k + 1]) : x === C - 1 ? 2 * (h[k - 1] - h[k]) : h[k - 1] - h[k + 1], b = z === 0 ? 2 * (h[k] - h[k + C]) : z === C - 1 ? 2 * (h[k - C] - h[k]) : h[k - C] - h[k + C], l = Math.hypot(a / 2, b / 2, 1), c = (z >> 6) * 4 + (x >> 6) << 1, y = h[k]; nm[k * 4] = (a / 2 / l * .5 + .5) * 255; nm[k * 4 + 1] = (b / 2 / l * .5 + .5) * 255; nm[k * 4 + 2] = veg[k] * 50; nm[k * 4 + 3] = 255; if (!(x & 63) && !(z & 63)) { bb[c] = 1e9; bb[c + 1] = -1e9; } if (y < bb[c]) bb[c] = y; if (y > bb[c + 1]) bb[c + 1] = y; }
-    const sf = surfaces(S[1]), f = JSON.parse(new TextDecoder().decode(S[3])); delete f.b; out.h = h; out.veg = veg; out.f = f; out.bb = bb; out.n = mips(nm, C, 8); out.s = mips(sf, SC, 7); out.trees = baeume(S[4], X, Z, T); move.push(h.buffer, veg.buffer, bb.buffer, ...out.n.map(a => a.buffer), ...out.s.map(a => a.buffer), out.trees.t.buffer, out.trees.m.buffer, out.trees.c.buffer);
+    delete f.b; out.h = h; out.veg = veg; out.f = f; out.bb = bb; out.n = mips(nm, C, 8); out.s = mips(sf, SC, 7); out.trees = baeume(S[4], X, Z, T); move.push(h.buffer, veg.buffer, bb.buffer, ...out.n.map(a => a.buffer), ...out.s.map(a => a.buffer), out.trees.t.buffer, out.trees.m.buffer, out.trees.c.buffer);
   }
-  if (m.bld) { out.bld = haeuser(JSON.parse(new TextDecoder().decode(S[3])).b, T, belag(surfaces(S[1]), X, Z)); for (const k in out.bld) if (out.bld[k].buffer) move.push(out.bld[k].buffer); }
+  if (m.bld) { out.bld = haeuser(JSON.parse(new TextDecoder().decode(S[3])).b, T, belag(sf, X, Z)); for (const k in out.bld) if (out.bld[k].buffer) move.push(out.bld[k].buffer); }
   if (m.vine) { out.vine = reben(S[5], X, Z, T); for (const c of out.vine) move.push(c.m.buffer, c.c.buffer); }
   return [out, move];
 }

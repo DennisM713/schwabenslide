@@ -1,6 +1,6 @@
 // Flugzeug: Doppeldecker, Flugphysik, Flugwiesen, Rundflüge durch Ringe und Traubenabwurf
 import * as T from 'three';
-import { G, REG, terrain, cellAt, inWorld, veg, water } from './assets.js';
+import { G, C, REG, SPERRE, gebiet, terrain, cellAt, inWorld, veg, water } from './assets.js';
 import { FLUEGE, Flug } from './schirm.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
 // Flugwiesen des Spiels: Mitte, Startrichtung und halbe Länge der gemähten Bahn. Es sind erfundene Startplätze auf ebenen, freien Flächen; nur die Asphaltbahn auf dem Messelberg gibt es wirklich
@@ -45,6 +45,8 @@ export function fliegen(sk, dt, i) {
   // Kurve aus der Querlage, Steigen aus dem Höhenruder; ohne Eingabe fliegt es geradeaus weiter und weicht dem Boden aus
   let da = cellAt(p.x, p.z), hg = p.y - (da ? terrain(p.x, p.z) : grob(p.x, p.z)), ziel = h > 0 ? h * .62 : h * .74, rand = false; const mx = cl(p.x, WELT[0], WELT[2]), mz = cl(p.z, WELT[1], WELT[3]); let bz = s * (br ? 1.15 : 1.02);
   if (mx !== p.x || mz !== p.z) { rand = true; const d = wrap(Math.atan2(10000 - p.x, 6500 - p.z) - sk.yaw); if (Math.abs(d) > .5) bz = d > 0 ? -1 : 1; }
+  // Karriere: vor gesperrten Gebieten sanft zur nächsten freien Richtung abdrehen
+  sk.sperr = 0; if (SPERRE.f && !rand) { const vor = a => { for (const t of [0, 1.3, 2.7, 4.5, 6.6]) { const x = Math.floor((p.x + Math.sin(a) * sk.fs * t) / C), y = Math.floor((p.z + Math.cos(a) * sk.fs * t) / C); if (SPERRE.f(x, y)) return gebiet(x, y); } return 0; }, g = vor(sk.yaw); if (g) { sk.sperr = g; const S = sk.sperrS && sk.fzeit - sk.sperrT < 2 ? sk.sperrS : 0; let d = 0; for (let k = 1; k < 9 && !d; k++) for (const s of S ? [S, -S] : [1, -1]) if (!vor(sk.yaw + s * k * .39)) { d = s * k * .39; break; } if (!d) d = (S || 1) * Math.PI; sk.sperrS = Math.sign(d); sk.sperrT = sk.fzeit; bz = -Math.sign(d) * Math.min(1.05, .35 + Math.abs(d)); } }
   if (h > -.25) { const vx = Math.sin(sk.yaw) * sk.fs, vz = Math.cos(sk.yaw) * sk.fs; let m = -1e9; for (const t of [.35, .8, 1.4]) { const q = grund(p.x + vx * t, p.z + vz * t) + (hg < 40 ? 9 : 14); m = Math.max(m, Math.atan2(q - p.y, sk.fs * t)); } if (m > ziel) ziel = Math.min(.62, m); }
   // Vor dem Boden abfangen: Sinken höchstens so schnell, dass es sanft aufsetzt; steigt der Hang, geht es mit
   let fang = false; if (h <= -.25 && hg < 60) { const a = grund(p.x, p.z), q = (grund(p.x + v.x * .4, p.z + v.z * .4) - a) / .4, m = Math.asin(cl((q - 1.5 - Math.max(0, hg) * .85) / Math.max(20, sk.fs), -.7, .5)); if (m > ziel) { ziel = m; fang = true; } }
@@ -63,7 +65,7 @@ export function fliegen(sk, dt, i) {
 }
 // Am Boden: Startlauf, Ausrollen, Lenken mit dem Seitenruder
 function rollen(sk, dt, h, s, br, tb) {
-  const p = sk.p, v = sk.v, w = sk.w, ox = p.x, oy = p.y, oz = p.z; sk.hoch = 0; sk.steig = 0; sk.land = true; sk.zu = sk.rand = false; if (tb || h > .3) sk.los = true; if (br || h < -.45) sk.los = false; sk.warm = Math.max(0, sk.warm - dt);
+  const p = sk.p, v = sk.v, w = sk.w, ox = p.x, oy = p.y, oz = p.z; sk.hoch = 0; sk.steig = 0; sk.land = true; sk.zu = sk.rand = false; sk.sperr = 0; if (tb || h > .3) sk.los = true; if (br || h < -.45) sk.los = false; sk.warm = Math.max(0, sk.warm - dt);
   if (sk.los) { if (!sk.warm) sk.fs = Math.min(46, sk.fs + (tb ? 22 : 15) * dt); } else sk.fs = Math.max(0, sk.fs - (sk.fs > 44 ? 34 : br || h < -.45 ? 24 : 9) * dt); sk.bk += (0 - sk.bk) * (1 - Math.exp(-dt * 9)); sk.yaw -= s * Math.max(.4, Math.min(1, sk.fs / 7)) * 1.25 / (1 + sk.fs * .06) * dt;
   v.set(Math.sin(sk.yaw) * sk.fs, 0, Math.cos(sk.yaw) * sk.fs); p.x += v.x * dt; p.z += v.z * dt; if (!cellAt(p.x, p.z) || !inWorld(p.x, p.z, 6)) { if (sk.fs > 18) return hebt(sk); p.x = ox; p.z = oz; sk.fs = 0; return; }
   const q = w.push(p, 1.5, p.y + .35, 1.7); if (q) { const vn = -(v.x * q.nx + v.z * q.nz); if (vn > 12) return bruch(sk, q.tag); sk.fs *= Math.max(0, 1 - Math.max(0, vn) / Math.max(1, sk.fs)); if (vn > 2 && sk.hitT <= 0) { sk.hitT = .4; sk.ev('bump', vn, q.tag); } }
@@ -83,7 +85,7 @@ export function lage(sk, root, t, dt) {
 export const brett = b => { b.position.set(0, 1.03, -.98); b.quaternion.setFromEuler(EU.set(.10, 0, 0)); };
 // --- Modell ---
 const ROT = [.40, .022, .055], CREME = [.80, .74, .60], DUNKEL = [.035, .035, .04], STAHL = [.42, .43, .45], HOLZ = [.34, .17, .06];
-class Bau {
+export class Bau {
   constructor() { this.p = []; this.n = []; this.c = []; this.i = []; }
   teil(g, f, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z)); const k = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { this.p.push(P.getX(i), P.getY(i), P.getZ(i)); this.n.push(N.getX(i), N.getY(i), N.getZ(i)); this.c.push(...(typeof f === 'function' ? f(P.getX(i), P.getY(i), P.getZ(i)) : f)); } if (g.index) for (const i of g.index.array) this.i.push(i + k); else for (let i = 0; i < P.count; i++) this.i.push(i + k); return this; }
   stab(a, b, r, f) { const A = V(...a), d = V(...b).sub(A), l = d.length(), g = new T.CylinderGeometry(r, r, l, 7); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); return this.teil(g, f, ...A.addScaledVector(d, l / 2).toArray()); }

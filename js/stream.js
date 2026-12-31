@@ -17,6 +17,8 @@ async function file(url) { const r = await holen(url); if (!r.ok) throw new Erro
 // Entlang der Strecke nach Geislingen (Gebiet 3) sind die Pakete größer: 4 × 4 Geodaten, 3 × 3 Luftbilder je Datei
 const paket = (crew, a, max, u) => block(a + u, max, async () => (await crew.run({ pack: await file(`data/${u}.png`) })).parts);
 const geo = (crew, R, x, z) => { if (R.weg) return paket(crew, 'K', 7, `k${R.id}/${x >> 2}_${z >> 2}`).then(p => p[(z & 3) << 2 | x & 3]); const u = `k${R.id}/${x >> 1}_${z >> 1}`; return block(u, 14, async () => (await crew.run({ pack: await file(`data/${u}.png`) })).parts).then(p => p[(z & 1) << 1 | x & 1]); };
+// Straßen eines Gebiets (s/Nummer.png): Teil 0 nennt die Kacheln, danach je Kachel ihre Streifen, siehe wege.js
+const SW = new Map(), strassen = (crew, c) => { const r = regAt(c.cx, c.cz); let p = SW.get(r); if (!p) { SW.set(r, p = file(`data/s/${r}.png`).then(pack => crew.run({ pack })).then(({ parts: [v, ...L] }) => { const a = new Int16Array(v), M = new Map(); L.forEach((b, i) => M.set(a[i * 2] + ',' + a[i * 2 + 1], b)); return M; })); p.catch(e => { console.warn(e); setTimeout(() => SW.delete(r), 4000); }); } return p.then(M => M.get(c.cx + ',' + c.cz), () => null); };
 async function foto(crew, R, x, z, res) { const bx = x / 3 | 0, bz = z / 3 | 0, u = `b${R.id}/${bx}_${bz}`, n = R.weg ? 768 : 1024, b = await block(u, 4, async () => createImageBitmap(new Blob([R.weg && !R.einzeln ? (await paket(crew, 'B', 4, `b${R.id}/${bx / 3 | 0}_${bz / 3 | 0}`))[bz % 3 * 3 + bx % 3] : await file(`data/${u}.webp`)], { type: 'image/webp' }), { colorSpaceConversion: 'none' })); return createImageBitmap(b, (x - bx * 3) * n, (z - bz * 3) * n, n, n, { colorSpaceConversion: 'none', resizeWidth: res, resizeHeight: res }); }
 export class Stream {
   // Q: Reichweiten in m (rb Häuser, rp Möbel und Kollision, rv Reben), tile = Bildgröße; hooks: base, bld, prop, vine, drop
@@ -31,15 +33,15 @@ export class Stream {
   off(c, k) { if (c[k + 'S'] === 2) this.h[k].off(c); else this.tasks = this.tasks.filter(t => t.c !== c || t.k !== k || (t.g?.return?.(), this.h[k].off(c), false)); c[k + 'S'] = 0; }
   async load(c) {
     c.st = 1; this.busy++; try {
-      const x = c.cx - c.R.cx, z = c.cz - c.R.cz, b = await geo(this.crew, c.R, x, z), n = 8 + new DataView(b).getUint32(4, true); if (c.dead) return; c.buf = b.slice(0, n);
-      const o = await this.crew.run({ base: 1, buf: c.buf, cx: c.cx, cz: c.cz }); if (c.dead) return; const res = this.Q.tile;
+      const x = c.cx - c.R.cx, z = c.cz - c.R.cz, [b, weg] = await Promise.all([geo(this.crew, c.R, x, z), strassen(this.crew, c)]), n = 8 + new DataView(b).getUint32(4, true); if (c.dead) return; c.buf = b.slice(0, n);
+      const o = await this.crew.run({ base: 1, buf: c.buf, weg, cx: c.cx, cz: c.cz }); if (c.dead) return; const res = this.Q.tile;
       let im = null; const pic = async bl => createImageBitmap(bl, { colorSpaceConversion: 'none', resizeWidth: res, resizeHeight: res, resizeQuality: 'high' }); if (res > 512) try { im = await foto(this.crew, c.R, x, z, res); } catch { } im ||= await pic(new Blob([new Uint8Array(b, n)], { type: 'image/webp' })); while (G.tief && !G.tief.da && !c.dead) await new Promise(r => setTimeout(r, 150)); /* im Keller ruht die Landschaft */ if (c.dead) { im.close(); return; } this.apply(c, o, im);
     } catch (e) { if (!c.dead) { c.st = 0; c.wait = performance.now() + 1500 * (c.err = (c.err || 0) + 1); console.warn(e); } } finally { this.busy--; }
   }
   apply(c, o, im) {
     this.h.vor?.(c, o.h);
     const x = (c.cx & 7) * C, z = (c.cz & 7) * C; for (let j = 0; j < C; j++) G.h.set(o.h.subarray(j * C, j * C + C), (z + j) * WIN + x); putRing(this.r, U.hmap.value, x, z, C, [o.h], true); putRing(this.r, U.nmap.value, x, z, C, o.n); putRing(this.r, U.surf.value, (c.cx & 7) * SC, (c.cz & 7) * SC, SC, o.s); putTile(this.r, c.k, this.Q.tile, im); im.close(); this.r.state.unbindTexture?.();
-    c.surf = o.s[0]; c.veg = o.veg; c.f = o.f; c.bb = o.bb; c.trees = o.trees; c.ready = true; c.st = 2; this.mip = this.mip || performance.now(); (this.newTiles ||= []).push(c); c.baseS = 2; this.h.base.on(c);
+    c.surf = o.s[0]; c.h = o.h; c.veg = o.veg; c.f = o.f; c.bb = o.bb; c.trees = o.trees; c.ready = true; c.st = 2; this.mip = this.mip || performance.now(); (this.newTiles ||= []).push(c); c.baseS = 2; this.h.base.on(c);
   }
   // Aufgaben in kleinen Scheiben, damit die Bildrate stabil bleibt
   work(ms) { const e = performance.now() + ms; while (this.tasks.length && performance.now() < e) { const t = this.tasks[0]; t.g ||= t.f(); let d; try { d = t.g.next(); } catch (x) { console.error(x); d = { done: true }; } if (d.done) { this.tasks.shift(); t.c[t.k + 'S'] = 2; } } }
@@ -50,9 +52,9 @@ export class Stream {
     if (this.mip && (now - this.mip > 350 || !this.busy || this.force)) { mipTiles(this.r); for (const c of this.newTiles) if (!c.dead) U.loaded.value[c.k] = 1; this.newTiles = []; this.mip = 0; }
     if (this.busy < 4) { let b = null, bd = 1e9; for (const c of this.cells) if (!c.dead && c.st === 0 && !(c.wait > now)) { const d = Math.min(this.dist(c, x, z), this.dist(c, ax, az) + 30); if (d < bd) { bd = d; b = c; } } if (b) this.load(b); }
     for (const c of this.cells) { if (c.dead || !c.ready) continue; const d = Math.min(this.dist(c, x, z), this.dist(c, ax, az) + 60);
-      if (!c.bldS && d < Q.rb && !c.ask) { c.ask = 1; this.crew.run({ bld: 1, buf: c.buf, cx: c.cx, cz: c.cz }).then(o => { c.ask = 0; if (!c.dead) this.push(c, 'bld', () => this.h.bld.on(c, o.bld)); }, e => { c.ask = 0; console.warn(e); }); } else if (c.bldS === 2 && d > Q.rb + 90) { if (c.propS) this.off(c, 'prop'); this.off(c, 'bld'); }
+      if (!c.bldS && d < Q.rb && !c.ask) { c.ask = 1; this.crew.run({ bld: 1, buf: c.buf, h: c.h, s: c.surf, cx: c.cx, cz: c.cz }).then(o => { c.ask = 0; if (!c.dead) this.push(c, 'bld', () => this.h.bld.on(c, o.bld)); }, e => { c.ask = 0; console.warn(e); }); } else if (c.bldS === 2 && d > Q.rb + 90) { if (c.propS) this.off(c, 'prop'); this.off(c, 'bld'); }
       if (!c.propS && d + fe < Q.rp && c.bldS === 2 && this.ringed(c)) this.push(c, 'prop', () => this.h.prop.on(c)); else if (c.propS === 2 && d + fe > Q.rp + 90) this.off(c, 'prop');
-      if (!c.vineS && d + fe < Q.rv && !c.askV) { c.askV = 1; this.crew.run({ vine: 1, buf: c.buf, cx: c.cx, cz: c.cz }).then(o => { c.askV = 0; if (!c.dead) this.push(c, 'vine', () => this.h.vine.on(c, o.vine)); }, () => { c.askV = 0; }); } else if (c.vineS === 2 && d + fe > Q.rv + 90) this.off(c, 'vine'); }
+      if (!c.vineS && d + fe < Q.rv && !c.askV) { c.askV = 1; this.crew.run({ vine: 1, buf: c.buf, h: c.h, cx: c.cx, cz: c.cz }).then(o => { c.askV = 0; if (!c.dead) this.push(c, 'vine', () => this.h.vine.on(c, o.vine)); }, () => { c.askV = 0; }); } else if (c.vineS === 2 && d + fe > Q.rv + 90) this.off(c, 'vine'); }
     if (this.tasks.length > 1) { const o = { bld: 0, prop: 40, vine: 90 }; const s = t => t.g ? -1 : this.dist(t.c, x, z) + o[t.k]; this.tasks.sort((a, b) => s(a) - s(b)); } this.work(ms);
     if (this.waiters.length) this.waiters = this.waiters.filter(w => { const f = this.near(w.x, w.z, w.r); w.cb?.(f); if (f >= 1) { w.ok(); return false; } return true; });
   }

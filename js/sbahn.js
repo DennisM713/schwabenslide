@@ -10,7 +10,7 @@ import { traube } from './items.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), cl = (v, a, b) => v < a ? a : v > b ? b : v, weich = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); }, Yq = a => new T.Quaternion().setFromAxisAngle(V(0, 1, 0), a);
 // yaw zeigt in den Zug hinein (Beutelsbach) oder den Abgang hinunter (Stuttgart); u = Weg hinein, v = quer dazu; raus = Startpunkt und Blick beim Aussteigen
 export const HALT = {
-  heim: { x: -344.62, z: -612.56, yaw: Math.atan2(.28, -.96), y: -4.45, name: 'Bahnhof Beutelsbach', raus: [-2.6, 1, .72] },
+  heim: { x: -345.88, z: -608.24, yaw: Math.atan2(.28, -.96), y: -4.45, name: 'Bahnhof Beutelsbach', raus: [-2.6, 1, .72] },
   stgt: { x: -15310.5, z: 2552.5, yaw: 2.604, y: 2.1, name: 'Stuttgart Hauptbahnhof', raus: [11.5, 1.4, 2.604 + Math.PI] },
 };
 for (const t of Object.values(HALT)) { t.fx = Math.sin(t.yaw); t.fz = Math.cos(t.yaw); t.at = (u, v) => [t.x + u * t.fx - v * t.fz, t.z + u * t.fz + v * t.fx]; t.inn = (x, z) => [(x - t.x) * t.fx + (z - t.z) * t.fz, -(x - t.x) * t.fz + (z - t.z) * t.fx]; }
@@ -19,7 +19,7 @@ const TIEF = 3.1, LANG = 13, BR = 5, gef = (t, e = .12) => { t = cl(t, 0, 1); re
 export function schnitt(c, h) {
   for (const [k, t] of Object.entries(HALT)) { if (Math.floor(t.x / 256) !== c.cx || Math.floor(t.z / 256) !== c.cz) continue; const R = k === 'heim' ? 36 : 21;
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const x = Math.floor(t.x) + i, z = Math.floor(t.z) + j, a = x - c.x, b = z - c.z; if (a < 0 || b < 0 || a > 255 || b > 255) continue; const [u, v] = t.inn(x + .5, z + .5), n = b * 256 + a;
-      if (k === 'heim') { const f = weich(u < -6 ? 1 + (u + 6) / 10.5 : 1 - (u + .4) / .9) * weich(1 - (Math.abs(v) - 27) / 5); h[n] += (t.y - h[n]) * f; }
+      if (k === 'heim') { const q = weich(1 - (Math.abs(v) - 27) / 5), f = weich(u < -6 ? 1 + (u + 6) / 6 : 1 - (u + .4) / .9) * q; h[n] += (t.y - h[n]) * f; /* Nebengleis unter dem wartenden Zug */ const g = weich((u + .5) / .9) * weich((4.9 - u) / .9) * weich(1 - (Math.abs(v) - 35) / 5); h[n] += (-5.47 - h[n]) * g; }
       else h[n] -= TIEF * gef(u / LANG) * weich(1 - (Math.abs(v) - BR) / .95) * weich(1 - (u - 17.6) / .95); } }
 }
 const ROT = [.50, .018, .02], GRAU = [.50, .51, .52], HELL = [.70, .70, .68], DUNKEL = [.035, .038, .045], SCHWARZ = [.012, .013, .016], BETON = [.52, .51, .48], GELB = [.80, .52, .03], KACHEL = [.62, .70, .70], BLAU = [.03, .07, .22];
@@ -50,6 +50,8 @@ export class SBahn {
       if (i) { K('matt', 1.5, S + 1.9, m + i * (l / 2 + .45), 2.8, 2.2, .9, ROT, .82); K('steel', 1.5, S + 2.4, m + i * (l / 2 + .75), 2.0, .8, .42, DUNKEL, .8); for (const u of [.55, 2.45]) K('licht', u, S + 1.35, m + i * (l / 2 + .92), .3, .16, .06, i < 0 ? [3.2, 3, 2.4] : [2.4, .05, .03]); K('matt', 1.5, S + 3.02, m + i * (l / 2 + .8), 1.3, .24, .3, SCHWARZ); }
     }
     K('licht', 1.5, S + 3.28, 0, .5, .05, 4, [3, 2.8, 2.4]); K('matt', 1.5, S + 1.2, -3.2, 2.6, .9, .1, HELL); K('matt', 1.5, S + 1.2, 3.2, 2.6, .9, .1, HELL); for (const e of [-1.2, 1.2]) K('steel', 1.5, S + 2.1, e, .05, 2.3, .05, GELB);
+    // Nebengleis mit Prellböcken, neben dem Gleis der durchfahrenden Züge
+    K('conc', 1.5, S - .28, 0, 3.2, .2, 72, [.27, .245, .22]); for (let v = -35.6; v < 36; v += .68) K('conc', 1.5, S - .2, v, 2.5, .13, .24, [.40, .385, .36]); for (const u of [.75, 2.25]) { K('steel', u, S - .08, 0, .05, .13, 72, [.25, .17, .12]); K('steel', u, S - .008, 0, .065, .018, 72, [.62, .62, .63]); } for (const e of [-1, 1]) { K('steel', 1.5, S + .72, e * 34.6, 2.3, .34, .3, [.55, .03, .03]); for (const u of [.7, 2.3]) K('steel', u, S + .3, e * 34.6, .14, 1, .5, [.2, .2, .21]); }
     // Bahnsteig mit Kante, Leitstreifen, Wetterdach und Schildern
     K('conc', -3.15, y - .1, 0, 5.7, .26, 54, BETON); K('conc', -.42, y - .45, 0, .3, 1, 54, [.60, .59, .55]); K('mark', -1.15, y + .035, 0, .14, .01, 54, [.8, .8, .78]); K('mark', -1.55, y + .035, 0, .36, .01, 54, [.66, .64, .58]);
     const mitte = (v, l) => { for (const e of [-1, 1]) K('steel', -5.2, y + 1.35, v + e * (l / 2 - .4), .12, 2.7, .12, [.30, .32, .34]); K('steel', -4.5, y + 2.76, v, 2.6, .1, l, [.36, .38, .40]); K('steel', -5.4, y + 1.3, v, .06, 1.9, l - 1, [.20, .26, .28]); K('wood', -5.0, y + .47, v, .45, .06, l - 1.6, [.32, .19, .10]); };
@@ -59,7 +61,7 @@ export class SBahn {
     // Wände des Zuges, Boden in der Tür und das befahrbare Dach mit Bohlensteg
     const seg = (u0, v0, u1, v1, hi = D - .05) => { const a = F(u0, v0), b = F(u1, v1); w.seg(a.x, a.z, b.x, b.z, -9, hi, 'burg'); }, E = 1.5 * WL + .7; seg(0, -E, 0, -1.75); seg(0, 1.75, 0, E); seg(3, -E, 3, E); seg(0, -E, 3, -E); seg(0, E, 3, E); seg(0, -1.75, 3, -1.75); seg(0, 1.75, 3, 1.75); seg(2.9, -1.75, 2.9, 1.75);
     const dk = (a, b, h, r, n) => w.deck([[a.x, h, a.z], [b.x, h, b.z]], r, n); dk(F(-.8, 0), F(2.9, 0), y + .03, 1.75, 'tuer'); dk(F(1.5, -E), F(1.5, E), D, 1.5, 'zug'); for (const u of [.15, 2.85]) { const a = F(u, -E + 1), b = F(u, E - 1); a.y = b.y = D + .05; w.rail([a, b], 'Zugdach'); }
-    { const a = F(-14, -23), b = F(-1.1, -23), e = F(.3, -23); a.y = terrain(a.x, a.z) + .01; b.y = e.y = D + .04; bohlen(B, w, [a, b, e], 1.1, { waende: false }); }
+    { const a = F(-10.6, -23), b = F(-1.1, -23), e = F(.3, -23); a.y = terrain(a.x, a.z) + .01; b.y = e.y = D + .04; bohlen(B, w, [a, b, e], 1.1, { waende: false }); }
     if (neu) { this.schild(scene, t, -5.62, y + 2.55, -7, 2.9, .72, ['Beutelsbach'], '#12307a'); this.schild(scene, t, -5.58, y + 2.55, -7, 2.9, .72, ['Beutelsbach'], '#12307a', Math.PI); this.schild(scene, t, -5.62, y + 2.6, 21, 2.9, .8, ['S 2  Stuttgart', 'einfach einsteigen'], '#12307a'); this.schild(scene, t, -5.58, y + 2.6, 21, 2.9, .8, ['S 2  Stuttgart', 'einfach einsteigen'], '#12307a', Math.PI); this.schild(scene, t, -.02, S + 3.17, 0, 3.3, .32, ['S 2  Stuttgart Hauptbahnhof'], '#0b0c0e', '#ffb84a'); }
     return [[1.2, 0, S + 3.1, 1, .92, .75, 1.6], [-4.4, -14, y + 2.6, 1, .85, .6, 1.4]];
   }

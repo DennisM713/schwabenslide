@@ -74,26 +74,31 @@ export const cellAt = (x, z) => { const a = Math.floor(x / C), b = Math.floor(z 
 // Unter Tage gilt der Boden des Kellers oder der Röhre; die Röhre meldet mit da(), wo sie liegt, damit nebenher das Zielgebiet entsteht
 const unten = (x, z) => !G.tief.da || G.tief.da(x, z);
 export function terrain(x, z) { // bilinear, Zellmitten
-  if (G.tief && unten(x, z)) return G.tief.h(x, z);
+  if (G.tief && unten(x, z)) return G.tief.h(x, z); if (G.roh && G.roh.da(x, z)) return G.roh.h(x, z);
   const u = x - .5, v = z - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, i0 = i & M, i1 = i + 1 & M, j0 = (j & M) * WIN, j1 = (j + 1 & M) * WIN, h = G.h;
   return (h[j0 + i0] * (1 - a) + h[j0 + i1] * a) * (1 - b) + (h[j1 + i0] * (1 - a) + h[j1 + i1] * a) * b;
 }
 const FAR = [8, 8, 8], TIEF = [-2, -2, 8];
 export function surface(x, z) { // Abstände in m: Fahrbahn, befestigt, Gebäude
-  if (G.tief && unten(x, z)) return TIEF; const c = cellAt(x, z); if (!c) return FAR; const k = (Math.min(SC - 1, (z - c.z) * 1.5 | 0) * SC + Math.min(SC - 1, (x - c.x) * 1.5 | 0)) * 4, s = c.surf;
+  if (G.tief && unten(x, z) || G.roh && G.roh.da(x, z)) return TIEF; const c = cellAt(x, z); if (!c) return FAR; const k = (Math.min(SC - 1, (z - c.z) * 1.5 | 0) * SC + Math.min(SC - 1, (x - c.x) * 1.5 | 0)) * 4, s = c.surf;
   return [(s[k] - 128) / 16, (s[k + 1] - 128) / 16, s[k + 2] / 32];
 }
-export const veg = (x, z) => { if (G.tief && unten(x, z)) return 1; const c = cellAt(x, z); return c ? c.veg[(z - c.z | 0) * C + (x - c.x | 0)] : 1; };
+export const veg = (x, z) => { if (G.tief && unten(x, z) || G.roh && G.roh.da(x, z)) return 1; const c = cellAt(x, z); return c ? c.veg[(z - c.z | 0) * C + (x - c.x | 0)] : 1; };
 export const water = (x, z) => G.tief && unten(x, z) ? G.tief.wein(x, z) : veg(x, z) === 5 && veg(x + 1.6, z) === 5 && veg(x - 1.6, z) === 5 && veg(x, z + 1.6) === 5 && veg(x, z - 1.6) === 5;
 // Wege aus den geladenen Kacheln rund um einen Punkt
 export function* waysNear(x, z, r = 0) { if (G.tief && unten(x, z)) return; const a = Math.floor((x - r) / C), b = Math.floor((x + r) / C), c = Math.floor((z - r) / C), d = Math.floor((z + r) / C); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const s = G.slot[(j & 7) << 3 | i & 7]; if (s && s.cx === i && s.cz === j && s.f) yield* s.f.w; } }
-export const inWorld = (x, z, m = EDGE) => { if (G.tief) return true; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (!regAt(Math.floor((x + i * m) / C), Math.floor((z + j * m) / C))) return false; return true; };
+// Karriere: Gebiet einer Kachel (1 Remstal, 2 Schorndorf mit Schurwald, 3 Filstal, 4 Stuttgart, 5 Kaiserberge, 6 Geislingen, 0 außerhalb); der Streifen der langen Strecke gehört zum Gebiet, durch das er führt
+export const gebiet = (cx, cz) => { const n = regAt(cx, cz); return n === 0 ? 0 : n === 1 || n === 4 ? 1 : n === 2 || n === 7 ? 2 : n === 8 ? 3 : n === 5 ? 4 : n === 9 ? 5 : n === 6 ? ((cz < 67 && cx >= 131 && cx <= 142) || (cz < 75 && cx >= 118 && cx < 121) ? 3 : 6) : cz >= 36 || cx >= 47 ? (cx >= 123 && cz >= 75 ? 6 : 3) : cx < 12 && cz < 11 ? 1 : 2; };
+// Gesperrte Gebiete zählen wie der Kartenrand. f(cx, cz): gesperrt? hit: Gebiet, an dessen Grenze zuletzt jemand hängen blieb
+export const SPERRE = { f: null, hit: 0 };
+export const inWorld = (x, z, m = EDGE) => { if (G.tief || G.roh && G.roh.da(x, z)) return true; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = Math.floor((x + i * m) / C), b = Math.floor((z + j * m) / C); if (!regAt(a, b) || SPERRE.f?.(a, b)) return false; } return true; };
+const grenzt = (x, z) => { for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = Math.floor((x + i * EDGE) / C), b = Math.floor((z + j * EDGE) / C); if (SPERRE.f(a, b)) return gebiet(a, b); } return 0; };
 // Rand der Karte: an der Grenze entlanggleiten, ox/oz = letzte gültige Lage
-export function fence(p, ox, oz) { if (inWorld(p.x, p.z)) return; if (inWorld(ox, p.z)) p.x = ox; else if (inWorld(p.x, oz)) p.z = oz; else { p.x = ox; p.z = oz; } }
+export function fence(p, ox, oz) { if (inWorld(p.x, p.z)) return; if (SPERRE.f) SPERRE.hit = grenzt(p.x, p.z) || SPERRE.hit; if (inWorld(ox, p.z)) p.x = ox; else if (inWorld(p.x, oz)) p.z = oz; else { p.x = ox; p.z = oz; } }
 // Nächster befahrbarer Punkt zu einer Stelle auf der Karte
 export function nearest(x, z) {
   if (inWorld(x, z)) return [x, z]; let b = [0, 0], bd = 1e18; const m = EDGE + 1, cl = (v, a) => Math.max(a + m, Math.min(a + C - m, v));
-  for (let j = CZ0; j < CZ0 + NZ; j++) for (let i = CX0; i < CX0 + NX; i++) if (regAt(i, j) && regAt(i, j) !== 4) { const u = cl(x, i * C), v = cl(z, j * C), d = (u - x) ** 2 + (v - z) ** 2; if (d < bd) { bd = d; b = [u, v]; } } return b;
+  for (let j = CZ0; j < CZ0 + NZ; j++) for (let i = CX0; i < CX0 + NX; i++) if (regAt(i, j) && regAt(i, j) !== 4 && !SPERRE.f?.(i, j)) { const u = cl(x, i * C), v = cl(z, j * C), d = (u - x) ** 2 + (v - z) ** 2; if (d < bd) { bd = d; b = [u, v]; } } return b;
 }
 export async function loadWorld() {
   try { LAGER = await (await fetch('data/lager.json')).json(); } catch { }

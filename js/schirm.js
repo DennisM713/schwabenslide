@@ -33,7 +33,7 @@ export const FLUG = { auf: null };
 export const boden = (sk, x = sk.p.x, z = sk.p.z) => Math.max(terrain(x, z), sk.w.ground(x, z));
 // Darf der Schirm jetzt aufgehen? In der Luft mit etwas Platz nach unten, am Boden nur vor einem Hang, einer Dachkante oder am Startplatz
 export function bereit(sk) {
-  if (sk.sperre?.() || sk.mode === 'bail' || sk.mode === 'schirm') return false; const p = sk.p; if (sk.mode === 'air') return sk.air > .12 && (p.y - terrain(p.x, p.z) > 3 || sk.v.y > 4.5); if (FLUG.platz?.(p)) return true;
+  if (sk.sperre?.() || (sk.fz && sk.fz !== 'jet') || sk.mode === 'bail' || sk.mode === 'schirm') return false; const p = sk.p; if (sk.mode === 'air') return sk.air > .12 && (p.y - terrain(p.x, p.z) > 3 || sk.v.y > 4.5); if (FLUG.platz?.(p)) return true;
   const h = Math.hypot(sk.v.x, sk.v.z); if (h < 4) return false; const x = sk.v.x / h, z = sk.v.z / h; return p.y - terrain(p.x + x * 28, p.z + z * 28) > 5.5 && p.y - terrain(p.x + x * 55, p.z + z * 55) > 10;
 }
 export function oeffnen(sk) {

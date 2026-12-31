@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { G, C, surface, terrain, rng } from './assets.js';
 import { U, SUN, LICHT, HIMMEL, TAG, NL } from './gfx.js';
+import { roehren } from './tunnel.js';
 import { JAHR, DEK, jetzt, setzeJahr } from './jahr.js';
 export { JAHR };
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { const t = cl((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, GR = Math.PI / 180, V = (x, y, z) => new T.Vector3(x, y, z);
@@ -27,7 +28,7 @@ export class Wetter {
     this.schein(); this.fall(); this.autos();
   }
   uhr() { if (this.zeit === 'echt') { const d = new Date(); return d.getHours() + d.getMinutes() / 60; } return UHR[this.zeit] ?? this.h; }
-  get grenze() { return this.art === 'schnee' ? -999 : this.jz === 'winter' ? TIEF : LINIE; }
+  get grenze() { return this.art === 'schnee' || this.piste ? -999 : this.jz === 'winter' ? TIEF : LINIE; }
   setze(k, v) { this[k] = v; if (k === 'art') { this.lage = v === 'auto' ? this.lage : v; this.rest = 60; } if (k === 'jahr') { this.jz = jetzt(v); setzeJahr(this.jz); this.neujahr?.(this.jz); } this.linie = this.grenze; this.eil = 2.5; try { localStorage.setItem('beutelsbach-wetter', JSON.stringify({ zeit: this.zeit, art: this.art, jahr: this.jahr })); } catch { } }
   get text() { const m = Math.floor(this.h * 60) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Uhr`; }
   get nacht() { return this.f.na; }
@@ -55,7 +56,7 @@ export class Wetter {
     this.regen = mk(this.wenig ? 750 : 2600, V(26, 18, 26), false); this.flocken = mk(this.wenig ? 800 : 2600, V(24, 16, 24), true); this.r = V(0, 0, 0); this.q = V(0, 0, 0); this.kv = V(0, 0, 0); this.kp = null;
   }
   // In Tunneln und unter Deckeln bleibt es trocken
-  drinnen(p) { for (const d of G.w.lids) { if (Math.abs(d.cx - (p.x >> 8)) > 1 || Math.abs(d.cz - (p.z >> 8)) > 1) continue; const P = d.P; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], t = ((p.x - a[0]) * dx + (p.z - a[2]) * dz) / (dx * dx + dz * dz || 1); if (t >= 0 && t <= 1 && Math.hypot(p.x - a[0] - dx * t, p.z - a[2] - dz * t) < d.hw + .8 && p.y < d.lo[i] + (d.tun ? d.H : 3.2)) return true; } } return false; }
+  drinnen(p) { if (roehren.innen(p)) return true; for (const d of G.w.lids) { if (Math.abs(d.cx - (p.x >> 8)) > 1 || Math.abs(d.cz - (p.z >> 8)) > 1) continue; const P = d.P; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], t = ((p.x - a[0]) * dx + (p.z - a[2]) * dz) / (dx * dx + dz * dz || 1); if (t >= 0 && t <= 1 && Math.hypot(p.x - a[0] - dx * t, p.z - a[2] - dz * t) < d.hw + .8 && p.y < d.lo[i] + (d.tun ? d.H : 3.2)) return true; } } return false; }
   wechsel() { const n = this.h > 21 || this.h < 5, T_ = [['klar', 3.2], ['wolkig', 2], ['regen', 1.5], ['nebel', this.h > 4 && this.h < 9 ? 2.4 : .5], ['gewitter', this.h > 15 ? 1.1 : .4], ['schnee', { winter: 3, fruehling: .5, sommer: .25 }[this.jz] ?? 1.1]].filter(q => q[0] !== this.lage); let s = Math.random() * T_.reduce((a, q) => a + q[1], 0); for (const [k, g] of T_) if ((s -= g) <= 0) { this.lage = k; break; } this.rest = 110 + Math.random() * 110 + (this.lage === 'klar' ? 60 : 0); this.linie = this.grenze; this.melde?.(n && this.lage === 'klar' ? 'Sternenklare Nacht' : MELD[this.lage], this.lage); }
   // tief: im Burgkeller gelten feste Werte, dort gibt es weder Himmel noch Wetter
   ruhe() { const l = LICHT; l.uSonne.value.copy(TAG.uS); l.uStreu.value.setRGB(1.05, .903, .714); l.uStreuK.value = .45; l.uUml.value.setRGB(1, 1, 1); l.uWet.value.set(0, 0, -999, 0); l.uJahr.value.set(0, 0, 0, 0); l.uNeb.value.set(0, 45, 0); l.uNacht.value = l.uFen.value = l.uLN.value = l.uKopf.value.w = 0; this.post.fin.uniforms.ex.value = 1.22; this.tief = true; }
@@ -74,7 +75,7 @@ export class Wetter {
     const Y = cam.position.y, neb = X[6]; H.uTr.value = neb > .0002 ? neb * 42 * Math.exp(-Math.max(Y + 4, -30) / 42) : 0; H.uTr.value += Math.max(0, X[1] - .0005) * 55; S.uNeb.value.set(neb, 42, -4); S.uSonne.value.copy(tag ? this.s : this.m); col(S.uStreu, f.st); S.uStreuK.value = f.sk * (1 - grau * .9); this.scene.fog.color.copy(H.uFc.value); this.scene.fog.density = X[1];
     const sonne = this.sky.sun; sonne.color.setRGB(...gr(f.so, 1, [1, 1, 1])); sonne.intensity = f.si * (1 - (1 - X[2]) * (tag ? 1 : .8)) + bl * 5; const um = f.um.map(v => v * (1 - .22 * grau)); col(S.uUml, um, 1.6); this.post.fin.uniforms.ex.value = f.ex * (1 + .12 * grau * (1 - f.na));
     S.uNacht.value = f.na * ss(.03, .3, f.na); const st = this.h, wach = st > 12 ? 1 - .72 * ss(22.6, 24.6, st) : .28 - .16 * ss(0, 2, st) + .34 * ss(4.6, 6.2, st); S.uFen.value = S.uNacht.value * wach * .62;
-    S.uWet.value.set(this.schnee, this.nass, this.linie, 0);
+    { const g = this.grenze; if (this.piste || this.pi) { this.pi = this.piste; this.linie += Math.max(-dt * 160, Math.min(dt * 400, g < -200 ? -200 - this.linie : g - this.linie)); if (!this.piste && Math.abs(g - this.linie) > 1) this.pi = true; } } S.uWet.value.set(this.schnee, this.nass, this.linie, 0);
     // Niederschlag: im Wechselwetter wird der Regen auf der Höhe zu Schnee
     this.frei += ((this.drinnen(cam.position) ? 0 : 1) - this.frei) * (1 - Math.exp(-dt * 9)); const kalt = this.lage === 'schnee' || X[4] > .3 ? ss(this.linie - 70, this.linie + 10, Y) : 0, nd = X[5] * this.frei; this.zieh(this.regen, nd * (1 - kalt), dt, cam, sk, 0, f); this.zieh(this.flocken, Math.min(1, nd) * kalt, dt, cam, sk, 1, f); snd?.wetter?.(nd * (1 - kalt), this.frei, f.na, X[5]);
     // Lichter
