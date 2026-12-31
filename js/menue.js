@@ -19,6 +19,7 @@ export function vorschlaege(d) {
   if (R.length) rennen(nr % R.length);
   // Etwas Neues: jeden Tag eine andere Art
   const N = [], fest = $('#feste button'), wahl = (q, m) => { const A = [...document.querySelectorAll(q)].filter(b => frei(b) && m(b)); return A.length ? A[nr * 7 % A.length] : null; }; if (frei(fest)) N.push({ t: name(fest), s: 'Heute ist hier ein Fest', f: () => fest.click() });
+  { const b = wahl('[data-duell]', b => !X.duell?.[b.dataset.duell]); if (b) N.push({ t: name(b), s: 'Trick-Duell', f: () => b.click() }); } { const b = wahl('[data-jagd]', b => !X.jagd?.[b.dataset.jagd]); if (b) N.push({ t: name(b), s: 'Verfolgungsjagd', f: () => b.click() }); }
   { const b = wahl('[data-zm]', b => !X.zm?.[b.dataset.zm]); if (b) N.push({ t: name(b), s: 'Zug-Mission', f: () => b.click() }); } { const b = wahl('[data-platz]', b => !hud.orte.has(b.dataset.platz)); if (b) N.push({ t: b.dataset.platz, s: 'Da warst du noch nicht', f: () => b.click() }); } { const b = wahl('[data-auftrag]', b => !X.auf?.[b.dataset.auftrag]); if (b) N.push({ t: name(b), s: 'Auftrag', f: () => b.click() }); } if (!X.fan?.all) N.push({ t: 'Ab ins All', s: 'Über die Wolken hinauf', f: () => $('#inwolken').click() }); { const b = wahl('[data-kurs]', b => !X.fz?.[b.dataset.kurs]); if (b) N.push({ t: name(b), s: 'Strecke mit dem Fahrzeug', f: () => b.click() }); }
   for (let i = 0; L.length < 3 && i < N.length; i++) L.push(N[(nr + i) % N.length]); for (let i = 1; L.length < 3 && i < R.length; i++) rennen((nr + i) % R.length); return L;
 }

@@ -5,9 +5,15 @@ import { wege } from './wege.js';
 const C = 256, SC = 384, Y0 = 240;
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 async function unpack(buf) {
-  const dv = new DataView(buf), n = dv.getUint32(4, true), raw = new Uint8Array(await new Response(new Blob([new Uint8Array(buf, 8, n)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), d = new DataView(raw.buffer), k = d.getUint32(0, true), s = [];
+  const dv = new DataView(buf), n = dv.getUint32(4, true), raw = new Uint8Array(await new Response(new Blob([new Uint8Array(buf, 8, n)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), d = new DataView(raw.buffer), k = d.getUint32(0, true) & 255, s = []; s.eng = d.getUint32(0, true) > 255;
   for (let i = 0; i < k; i++) { const o = d.getUint32(4 + i * 8, true), l = d.getUint32(8 + i * 8, true); s.push(raw.slice(o, o + l)); } return s;
 }
+// Sparsam gepackte Kacheln der öffentlichen Seite: Höhen in 2 cm mit weicherer Vorhersage, Kanten in halber Feinheit
+function heightsEng(b) {
+  const n = C * C, q = new Int32Array(n), h = new Float32Array(n);
+  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const k = z * C + x, p = x && z ? 3 * (q[k - 1] + q[k - C]) - 2 * q[k - C - 1] + 2 >> 2 : x ? q[k - 1] : z ? q[k - C] : 0; q[k] = p + (b[k] | b[n + k] << 8) & 65535; h[k] = q[k] / 50 + 200 - Y0; } return h;
+}
+function surfacesEng(b) { const o = surfaces(b); for (let i = 0; i < o.length; i++) if ((i & 3) < 3) o[i] *= 2; return o; }
 function heights(b) { // Reste der Flächenvorhersage, untere und obere Bytes getrennt
   const n = C * C, q = new Uint16Array(n), h = new Float32Array(n);
   for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const k = z * C + x, a = x ? q[k - 1] : z ? q[k - C] : 0, p = x && z ? a + q[k - C] - q[k - C - 1] : a; q[k] = p + (b[k] | b[n + k] << 8); h[k] = q[k] / 100 + 200 - Y0; } return h;
@@ -20,7 +26,7 @@ const sampler = (h, X, Z) => (x, z) => { let u = x - X - .5, v = z - Z - .5; u =
 const belag = (s, X, Z) => (x, z) => { const k = (Math.max(0, Math.min(SC - 1, (z - Z) * 1.5 | 0)) * SC + Math.max(0, Math.min(SC - 1, (x - X) * 1.5 | 0))) * 4; return [(s[k] - 128) / 16, (s[k + 1] - 128) / 16, s[k + 2] / 32]; };
 export async function run(m) {
   if (m.pack) { const parts = await paket(m.pack); return [{ parts }, parts]; }
-  const S = await unpack(m.buf), X = m.cx * C, Z = m.cz * C, h = m.h || heights(S[0]), out = { cx: m.cx, cz: m.cz }, move = [], sf = m.base || m.bld ? m.s || surfaces(S[1]) : null, f = m.base ? JSON.parse(new TextDecoder().decode(S[3])) : null; if (m.weg) try { wege(m.weg, X, Z, h, S[2], sf, f); } catch (e) { console.warn('Straßen', e); } const T = sampler(h, X, Z);
+  const S = await unpack(m.buf), X = m.cx * C, Z = m.cz * C, h = m.h || (S.eng ? heightsEng : heights)(S[0]), out = { cx: m.cx, cz: m.cz }, move = [], sf = m.base || m.bld ? m.s || (S.eng ? surfacesEng : surfaces)(S[1]) : null, f = m.base ? JSON.parse(new TextDecoder().decode(S[3])) : null; if (m.weg) try { wege(m.weg, X, Z, h, S[2], sf, f); } catch (e) { console.warn('Straßen', e); } const T = sampler(h, X, Z);
   if (m.base) {
     const veg = S[2], nm = new Uint8Array(C * C * 4), bb = new Float32Array(32);
     for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const k = z * C + x, a = x === 0 ? 2 * (h[k] - h[k + 1]) : x === C - 1 ? 2 * (h[k - 1] - h[k]) : h[k - 1] - h[k + 1], b = z === 0 ? 2 * (h[k] - h[k + C]) : z === C - 1 ? 2 * (h[k - C] - h[k]) : h[k - C] - h[k + C], l = Math.hypot(a / 2, b / 2, 1), c = (z >> 6) * 4 + (x >> 6) << 1, y = h[k]; nm[k * 4] = (a / 2 / l * .5 + .5) * 255; nm[k * 4 + 1] = (b / 2 / l * .5 + .5) * 255; nm[k * 4 + 2] = veg[k] * 50; nm[k * 4 + 3] = 255; if (!(x & 63) && !(z & 63)) { bb[c] = 1e9; bb[c + 1] = -1e9; } if (y < bb[c]) bb[c] = y; if (y > bb[c + 1]) bb[c + 1] = y; }
