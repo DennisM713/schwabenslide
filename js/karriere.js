@@ -1,9 +1,10 @@
 // Karriere: Gebiete nacheinander mit Sternen freischalten. Freie Fahrt bleibt davon unberührt, beide teilen sich Medaillen, Aufträge und Pokale
 import * as T from 'three';
 import { G, C, SPERRE, gebiet, terrain, waysNear } from './assets.js';
-import { RACES, PAR } from './race.js';
+import { RACES, zeiten, medaille } from './race.js';
 import { AUFTRAEGE } from './auftrag.js';
 import { grund } from './flugzeug.js';
+import { gruppe, aufschlagen } from './menue.js';
 import { strom, text, bytes } from './geist.js';
 const $ = q => document.querySelector(q), cl = (v, a, b) => v < a ? a : v > b ? b : v;
 // Gebiete: Nummer wie gebiet() in assets.js, nötige Sterne, was vorher offen sein muss, das Rennen gegen den Platzhirsch [Figur, Name, Farbe, Können], Blickpunkt der Kamerafahrt [x, z, Richtung, Umkreis]
@@ -17,7 +18,7 @@ export const GEBIETE = {
   geis: { i: 6, n: 'Geislingen und Bad Überkingen', k: 'Geislingen', s: 50, nach: 'fils', r: 'sied', h: [3, 'Steigen-Sascha', '#c9b8ff', 1.08], t: 'Bis hierher und net weiter! Wer nach Geislingen will, muss erscht an mir vorbei.', ort: [33487, 20919, 0, 420], w: 'Brett „Steige“' }
 };
 const FINALE = 65, NR = Object.fromEntries(Object.entries(GEBIETE).map(([k, g]) => [g.i, k]));
-export const medaille = (id, t) => !t ? 0 : t <= PAR[id][0] ? 3 : t <= PAR[id][1] ? 2 : 1;
+export { medaille };
 const el = (e, t, c) => { const q = document.createElement(e); if (t) q.textContent = t; if (c) q.className = c; return q; };
 const SCHLOSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h1.5v11h-13V10zm2.4 0h5.2V7.5a2.6 2.6 0 0 0-5.2 0z" fill="currentColor"/></svg>';
 export class Karriere {
@@ -29,7 +30,7 @@ export class Karriere {
   }
   get an() { return this.K.an; }
   // --- Sterne: Bronze 1, Silber 2, Gold 3, jeder Auftrag und jeder Pokal 1 ---
-  get sterne() { const H = this.hud; let n = 0; for (const id in RACES) n += medaille(id, H.times[id]); for (const q of AUFTRAEGE) if (H.x.auf?.[q[0]]) n++; for (const q of G.sp.ziel) if (H.pokale.has(q[0])) n++; return n; }
+  get sterne() { const H = this.hud; let n = 0; for (const id in RACES) n += medaille(id, H.times[id], H.x.med?.[id]); for (const q of AUFTRAEGE) if (H.x.auf?.[q[0]]) n++; for (const q of G.sp.ziel) if (H.pokale.has(q[0])) n++; return n; }
   offen(k) { return k === 'rem' || this.K.offen.includes(k); }
   bereit(k) { const g = GEBIETE[k]; return !this.offen(k) && this.sterne >= g.s && this.offen(g.nach); }
   get finale() { return this.offen('geis') && this.sterne >= FINALE; }
@@ -43,14 +44,14 @@ export class Karriere {
   schild(i) { const k = NR[i]; return [k, GEBIETE[k].k, this.fehlt(k)]; }
   get bild() { return SCHLOSS; }
   // Abgelehnter Sprung: im Menü und auf der Karte bleibt man, wo man ist
-  nein(k) { this.halt = performance.now(); this.snd.event('bump', 3, 'kante'); const t = this.satz(k); if (this.karte.open) this.karte.sag(t); else if (document.body.classList.contains('paused')) { const m = $('#kmsg'); m.textContent = t; const f = $('#f-kar'); f.open = true; f.scrollIntoView({ block: 'start' }); } else this.hud.toast('Gesperrt · ' + t, 3000); }
+  nein(k) { this.halt = performance.now(); this.snd.event('bump', 3, 'kante'); const t = this.satz(k); if (this.karte.open) this.karte.sag(t); else if (document.body.classList.contains('paused')) { const m = $('#kmsg'); m.textContent = t; aufschlagen('f-kar'); } else this.hud.toast('Gesperrt · ' + t, 3000); }
   get gehalten() { const h = this.halt; this.halt = 0; return h && performance.now() - h < 80; }
   // --- Sperren ein- und ausschalten ---
   regel() {
     const Z = this.an && !this.gast ? Object.keys(GEBIETE).filter(k => !this.offen(k)).map(k => GEBIETE[k].i) : []; SPERRE.f = Z.length ? (a, b) => Z.includes(gebiet(a, b)) : null; SPERRE.hit = 0; this.bp = null; this.karte.art = null; document.body.classList.toggle('karriere', this.an);
     for (const b of document.querySelectorAll('[data-modus]')) b.setAttribute('aria-pressed', (b.dataset.modus === 'kar') === this.an); this.schilder(); this.hud.goals(); this.hud.traubenstand(); this.zeichne();
   }
-  setz(an) { if (an === this.an) return; this.K.an = an; this.gast = this.duell = this.nach = null; if (an && this.race.state) this.abbruch(); if (this.auftrag.k === 'hirsch') this.auftrag.karte(null); if (this.auftrag.a && this.zu(this.sk.p.x, this.sk.p.z)) this.auftrag.ende(null); this.regel(); this.hud.save(); if (an) { $('#f-kar').open = true; $('#kmsg').textContent = ''; } }
+  setz(an) { if (an === this.an) return; this.K.an = an; this.gast = this.duell = this.nach = null; if (an && this.race.state) this.abbruch(); if (this.auftrag.k === 'hirsch') this.auftrag.karte(null); if (this.auftrag.a && this.zu(this.sk.p.x, this.sk.p.z)) this.auftrag.ende(null); this.regel(); this.hud.save(); if (an) { gruppe('spiel'); $('#f-kar').open = true; $('#kmsg').textContent = ''; } }
   // Nach Rennen, Auftrag und Pokal: neue Sterne melden, Platzhirsch ankündigen
   pruef() {
     const n = this.sterne, d = n - this.stand; this.stand = n; if (!this.an) return d; if (d > 0) { this.hud.pop(`+${d} ${d === 1 ? 'Stern' : 'Sterne'}`, 'gold'); this.schilder(); this.karte.art = null; this.hud.goals(); this.hud.traubenstand(); }
@@ -62,7 +63,7 @@ export class Karriere {
   abbruch() { this.race.stop(); this.race.gegner?.weg(); this.hud.result(null); }
   // Ergebnis eines Rennens; platz = 0 heißt: Figuren waren noch nicht geladen, dann zählt die Zeit
   ziel(a, platz) {
-    const Z = [], n = medaille(a.id, a.t); if (!this.an) return Z; Z.push(['Sterne', '★'.repeat(n) + '☆'.repeat(3 - n)]); const k = this.duell; if (k && GEBIETE[k]) { const g = GEBIETE[k], sieg = platz ? platz === 1 : a.t <= PAR[a.id][0] * g.h[3]; if (sieg) { this.oeffne(k); Z.push([g.h[1], 'geschlagen', 'gut']); Z.push([g.k, 'ist jetzt offen', 'gut']); } else Z.push([g.h[1], 'war schneller', 'schlecht']); }
+    const Z = [], n = medaille(a.id, a.t, this.hud.med(a)); if (!this.an) return Z; Z.push(['Sterne', '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n))]); const k = this.duell; if (k && GEBIETE[k]) { const g = GEBIETE[k], sieg = platz ? platz === 1 : a.t <= zeiten(a.id)[0] * g.h[3]; if (sieg) { this.oeffne(k); Z.push([g.h[1], 'geschlagen', 'gut']); Z.push([g.k, 'ist jetzt offen', 'gut']); } else Z.push([g.h[1], 'war schneller', 'schlecht']); }
     if (a.id === 'geis' && this.finale && !this.offen('finale')) { this.K.offen.push('finale'); this.nach = 'finale'; Z.push(['Karriere', 'Schwabenmeister!', 'gut']); this.hud.save(); this.regel(); } return Z;
   }
   oeffne(k) { if (this.offen(k)) return; this.K.offen.push(k); this.duell = null; this.nach = k; this.hud.save(); this.regel(); }
@@ -119,7 +120,7 @@ export class Karriere {
   zeilen() {
     const k = this.naechstes, n = this.sterne, s = k === 'finale' ? FINALE : k ? GEBIETE[k].s : 0, L = [], p = this.sk.p, H = this.hud, naeh = Q => Q.filter(q => !this.zu(q.x, q.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (!k) L.push('Du bist Schwabenmeister!'); else if (k === 'finale') L.push(this.finale ? 'Das Finale ist offen (Menü)' : `Noch ${FINALE - n} Sterne bis zum Finale`); else L.push(this.bereit(k) ? `${GEBIETE[k].h[1]} wartet auf dich (Menü)` : `Noch ${s - n} ${s - n === 1 ? 'Stern' : 'Sterne'} bis ${GEBIETE[k].k}`);
-    const r = naeh(Object.keys(RACES).filter(id => id !== 'geis' && medaille(id, H.times[id]) < 3).map(id => ({ x: G.w.routes[id][0][0], z: G.w.routes[id][0][1], id }))), a = naeh((this.auftrag?.L || []).filter(q => !H.x.auf[q.id])); if (r) L.push(`Rennen „${RACES[r.id][0]}“: ${3 - medaille(r.id, H.times[r.id])} Sterne`.replace('1 Sterne', '1 Stern')); if (a) L.push(`Auftrag „${a.n}“: 1 Stern`); return [s ? `★ ${n}/${s}` : `★ ${n}`, L];
+    const r = naeh(Object.keys(RACES).filter(id => id !== 'geis' && medaille(id, H.times[id], H.x.med?.[id]) < 3).map(id => ({ x: G.w.routes[id][0][0], z: G.w.routes[id][0][1], id }))), a = naeh((this.auftrag?.L || []).filter(q => !H.x.auf[q.id])); if (r) L.push(`Rennen „${RACES[r.id][0]}“: ${3 - medaille(r.id, H.times[r.id])} Sterne`.replace('1 Sterne', '1 Stern')); if (a) L.push(`Auftrag „${a.n}“: 1 Stern`); return [s ? `★ ${n}/${s}` : `★ ${n}`, L];
   }
   zeichne() {
     const n = this.sterne; $('#mk').textContent = `${n} Sterne`; const li = $('#kliste'); if (!li) return; li.replaceChildren(); for (const k of [...Object.keys(GEBIETE), 'finale']) { const g = GEBIETE[k], f = k === 'finale', auf = this.offen(k), z = el('li', '', auf ? 'auf' : 'zu'), i = el('i'), t = el('div'), jetzt = f ? this.finale && !auf : !auf && this.bereit(k); i.innerHTML = auf ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 18.2 3.8 12.4l2.1-2.1 3.7 3.7 8.5-8.5 2.1 2.1z" fill="currentColor"/></svg>' : SCHLOSS; t.append(el('b', f ? 'Finale: Beutelsbach – Geislingen' : g.n), el('span', auf ? f ? 'Schwabenmeister' : 'offen' : f ? jetzt ? '44 km gegen alle Platzhirsche' : !this.offen('geis') ? `erst Geislingen, dann ${FINALE} Sterne` : `noch ${FINALE - n} Sterne` : jetzt ? `${g.h[1]} fordert dich heraus` : this.offen(g.nach) ? `noch ${g.s - n} ${g.s - n === 1 ? 'Stern' : 'Sterne'} (${n} von ${g.s})` : `erst ${GEBIETE[g.nach].k}, dann ${g.s} Sterne`)); z.append(i, t); if (jetzt) { const b = el('button', 'Antreten'); b.type = 'button'; b.dataset.hirsch = k; b.addEventListener('click', () => { this.antreten(k); this.play(); }); z.append(b); } li.append(z); }
@@ -130,7 +131,7 @@ export class Karriere {
 const KEY = 'beutelsbach-skate', ALT = 'beutelsbach-skate-vorher', summe = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 export async function codeAus() { const j = localStorage.getItem(KEY) || '{}'; return `SLS1.${summe(j)}.${text(await strom(new TextEncoder().encode(j), CompressionStream, 1e6))}`; }
 // Nur bekannte Felder in der erwarteten Form übernehmen: ein fremder oder kaputter Code darf den Start nicht stören
-const FORM = { runde: 0, weit: 0, blitz: 0, saeulen: [], knapp: 0, brett: false, kauf: [], aus: 0, kleid: {}, auf: {}, platz: {}, lehr: 0, unter: [], fl: [], ringe: {}, rund: {}, fz: {}, serie: {}, flug: 0, flugtip: 0, fliegtip: 0, falltip: 0, fan: {}, tricks: [], tag: {}, kar: {}, gold: false };
+const FORM = { runde: 0, weit: 0, blitz: 0, saeulen: [], knapp: 0, brett: false, kauf: [], aus: 0, kleid: {}, auf: {}, platz: {}, lehr: 0, unter: [], fl: [], ringe: {}, rund: {}, fz: {}, serie: {}, flug: 0, flugtip: 0, fliegtip: 0, falltip: 0, fan: {}, tricks: [], tag: {}, kar: {}, gold: false, med: {}, zm: {}, wo: [], wok: [] };
 const art = v => v === null ? 'null' : Array.isArray(v) ? 'liste' : typeof v === 'boolean' ? 'number' : typeof v;
 const rein = (v, t = 0) => typeof v === 'string' ? v.slice(0, 120) : typeof v === 'number' ? isFinite(v) ? v : 0 : typeof v === 'boolean' ? v : !v || t > 4 ? null : Array.isArray(v) ? v.slice(0, 4000).map(q => rein(q, t + 1)) : Object.fromEntries(Object.entries(v).filter(([k]) => !/^(__proto__|constructor|prototype)$/.test(k)).slice(0, 1000).map(([k, q]) => [k.slice(0, 60), rein(q, t + 1)]));
 export async function codeEin(c) {

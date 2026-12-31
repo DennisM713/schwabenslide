@@ -2,7 +2,9 @@
 // Wege und Standplätze stammen aus data/leben.json, gerechnet mit werkzeuge/geodaten/wege.mjs aus dem Straßennetz
 import * as T from 'three';
 import { G, terrain, cellAt } from './assets.js';
-import { Race } from './race.js';
+import { Race, STUFE } from './race.js';
+// Zeitlimit auf der eingestellten Stufe; über 500 s heißt: keines
+export const frist = q => q.lim > 500 ? q.lim : Math.round(q.lim * [1.35, 1, .85][STUFE.n]);
 import { PLACES, fmt } from './ui.js';
 const $ = q => document.querySelector(q), cl = (v, a, b) => v < a ? a : v > b ? b : v;
 // Je Auftrag: Kennung, Ort, Gebiet, Figur, Titel, was gesagt wird, Art, Angaben
@@ -81,13 +83,13 @@ export class Auftraege {
       return [{ id, von, geb, f, n, text, art, p, o, x: d.g[0], z: d.g[1], yaw: Math.atan2(o[1] - d.g[0], o[2] - d.g[1]), ziel: z, P, l: d.l, lim: p.t || d.t, F: d.p, lohn: Math.round((30 + (d.l || 900) / 40) / 5) * 5 }]; }); this.zeichne();
   }
   get fertig() { return Object.keys(this.hud.x.auf).filter(k => AUFTRAEGE.some(q => q[0] === k)).length; }
-  meta(q) { const b = this.hud.x.auf[q.id]; return `${q.l ? (q.l < 950 ? q.l + ' m' : (q.l / 1000).toFixed(1).replace('.', ',') + ' km') + ' in ' : ''}${q.lim} s · ${b ? 'schon geschafft' : `+${q.lohn} Trauben`}`; }
+  meta(q) { const b = this.hud.x.auf[q.id]; return `${q.l ? (q.l < 950 ? q.l + ' m' : (q.l / 1000).toFixed(1).replace('.', ',') + ' km') + ' in ' : ''}${frist(q)} s · ${b ? 'schon geschafft' : `+${q.lohn} Trauben`}`; }
   // --- Karte mit dem Auftrag: anbieten, geschafft, daneben ---
   karte(art, titel, text, meta, ja, nein) { const k = $('#akarte'); if (!art) { if (!k.hidden) { k.hidden = true; document.body.classList.remove('akarte'); } this.k = null; return; } this.k = art; k.className = art; $('#an').textContent = titel; $('#at').textContent = text; $('#ax').textContent = meta; $('#aja span').textContent = ja; $('#anein').textContent = nein; k.hidden = false; document.body.classList.add('akarte'); }
   ja() { if (this.k === 'hirsch') { this.karte(null); this.on('hirsch', this.hirsch); } else if (this.k === 'frage' && this.nahe) this.start(this.nahe); else if (this.k === 'schlecht' && this.letzt) this.on('hin', this.letzt); else this.karte(null); }
   nein() { if (this.k === 'frage') this.weg = this.nahe?.id; this.karte(null); }
   start(q) {
-    const s = this.sk; this.karte(null); this.a = { q, t: 0, n: 0, k: 0, dach: new Set(), g0: s.stats.grind, F: (q.F || []).map(([x, z]) => ({ x, z, y: null, da: true })), px: s.p.x, pz: s.p.z }; this.weg = null; if (q.P.length) { const L = { P: q.P, k: 0 }, W = s.w; this.a.leit = L; s.leit = (x, z, fx, fz) => Race.prototype.leit.call(L, x, z, fx, fz) || W.wayAt(x, z, fx, fz); } document.body.classList.add('auftrag'); this.on('an', q); this.anzeige();
+    const s = this.sk; this.karte(null); this.a = { q, lim: frist(q), t: 0, n: 0, k: 0, dach: new Set(), g0: s.stats.grind, F: (q.F || []).map(([x, z]) => ({ x, z, y: null, da: true })), px: s.p.x, pz: s.p.z }; this.weg = null; if (q.P.length) { const L = { P: q.P, k: 0 }, W = s.w; this.a.leit = L; s.leit = (x, z, fx, fz) => Race.prototype.leit.call(L, x, z, fx, fz) || W.wayAt(x, z, fx, fz); } document.body.classList.add('auftrag'); this.on('an', q); this.anzeige();
   }
   // gut: true geschafft, false daneben, null abgebrochen
   ende(gut, grund) {
@@ -110,7 +112,7 @@ export class Auftraege {
     const s = this.hud.x.serie, [x, y] = this.tagText; $('#tx').textContent = x; $('#ty').textContent = y; $('#tag').classList.toggle('ok', !!this.hud.x.tag.ok); $('#ts').textContent = s.n > 0 ? `${s.n} ${s.n === 1 ? 'Tag' : 'Tage'} in Folge` : ''; $('#ma').textContent = `${this.fertig} von ${this.L.length} geschafft`; for (const b of document.querySelectorAll('[data-auftrag]')) { const h = this.hud.x.auf[b.dataset.auftrag]; b.classList.toggle('hat', !!h); b.lastChild.textContent = h ? fmt(h) : ''; }
   }
   anzeige() {
-    const a = this.a; if (!a) return; const q = a.q, r = q.lim > 500 ? a.t : Math.max(0, q.lim - a.t), e = $('#al'); e.textContent = r.toFixed(1).replace('.', ','); e.classList.toggle('low', r < 10 && q.lim <= 500); const m = q.leiste ? q.leiste(a) : q.art === 'bring' ? `noch ${this.rest > 950 ? (this.rest / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(this.rest / 10) * 10 + ' m'} bis ${q.p.nach}` : q.art === 'sammel' ? `${q.p.was} ${a.n}/${q.p.n}` : q.art === 'dach' ? `Dächer ${a.n}/${q.p.n}` : q.art === 'punkte' ? `${a.n.toLocaleString('de-DE')} / ${q.p.n.toLocaleString('de-DE')} Punkte` : q.art === 'grind' ? `Slide ${Math.floor(a.n)}/${q.p.n} m` : q.art === 'gleit' ? `Flug ${Math.floor(a.n)}/${q.p.n} m` : `${Math.round(this.sk.speed * 3.6)} von ${q.p.n} km/h`; $('#am').textContent = m;
+    const a = this.a; if (!a) return; const q = a.q, r = q.lim > 500 ? a.t : Math.max(0, a.lim - a.t), e = $('#al'); e.textContent = r.toFixed(1).replace('.', ','); e.classList.toggle('low', r < 10 && q.lim <= 500); const m = q.leiste ? q.leiste(a) : q.art === 'bring' ? `noch ${this.rest > 950 ? (this.rest / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(this.rest / 10) * 10 + ' m'} bis ${q.p.nach}` : q.art === 'sammel' ? `${q.p.was} ${a.n}/${q.p.n}` : q.art === 'dach' ? `Dächer ${a.n}/${q.p.n}` : q.art === 'punkte' ? `${a.n.toLocaleString('de-DE')} / ${q.p.n.toLocaleString('de-DE')} Punkte` : q.art === 'grind' ? `Slide ${Math.floor(a.n)}/${q.p.n} m` : q.art === 'gleit' ? `Flug ${Math.floor(a.n)}/${q.p.n} m` : `${Math.round(this.sk.speed * 3.6)} von ${q.p.n} km/h`; $('#am').textContent = m;
   }
   // Pfeil: bei Lieferungen ein Stück voraus auf dem Weg, beim Sammeln der nächste Eimer
   get richtung() { const a = this.a; if (!a) return null; if (a.q.art === 'bring') { const P = a.q.P, q = P[Math.min(P.length - 1, a.leit.k + 5 + Math.round(this.sk.speed * .4))]; return q; } if (a.q.art === 'sammel') { let b = null, bd = 1e9; for (const f of a.F) if (f.da) { const d = Math.hypot(f.x - this.sk.p.x, f.z - this.sk.p.z); if (d < bd) { bd = d; b = f; } } return b && [b.x, b.z]; } return null; }
@@ -129,7 +131,7 @@ export class Auftraege {
     else if (q.art === 'grind') a.n = s.stats.grind - a.g0; else if (q.art === 'tempo') a.n = s.mode === 'ground' || s.mode === 'air' ? s.speed * 3.6 : 0; else if (q.art === 'gleit' && s.mode === 'schirm') a.n += hs * dt;
     S.visible = !!ziel; if (ziel) { S.position.set(ziel[0], cellAt(ziel[0], ziel[1]) ? terrain(ziel[0], ziel[1]) : p.y - 6, ziel[1]); S.scale.setScalar(q.art === 'bring' ? 1.8 : .7); }
     const r = this.richtung, ar = $('#ap'); ar.hidden = !r || this.hud.hinweis === false; if (r) ar.style.transform = `rotate(${-(Math.atan2(r[0] - p.x, r[1] - p.z) - yaw)}rad)`;
-    if (q.art !== 'bring' && a.n >= q.p.n && !(q.zug?.art === 'balken' && s.mode === 'bail')) { this.ende(true); return; } if (a.t >= q.lim && !(q.art === 'punkte' && s.combo.length && a.t < q.lim + 6)) { this.ende(false, q.grund || 'Zeit um'); return; } if ((a.z = (a.z || 0) - dt) <= 0) { a.z = .1; this.anzeige(); }
+    if (q.art !== 'bring' && a.n >= q.p.n && !(q.zug?.art === 'balken' && s.mode === 'bail')) { this.ende(true); return; } if (a.t >= a.lim && !(q.art === 'punkte' && s.combo.length && a.t < a.lim + 6)) { this.ende(false, q.grund || 'Zeit um'); return; } if ((a.z = (a.z || 0) - dt) <= 0) { a.z = .1; this.anzeige(); }
   }
 }
 // Was es für die Zahl der Aufträge und für Tage in Folge gibt; die Bedingungen stehen in kleider.js

@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { terrain, cellAt, surface } from './assets.js';
 import { Rider, DECK } from './character.js';
-import { PAR, ETAPPEN } from './race.js';
+import { STUFE, zeiten, ETAPPEN } from './race.js';
 import { linie, punkt } from './geist.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0), wr = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Figur in data/leute, Name, Farbe auf der Karte, Können (Zielzeit als Vielfaches der Goldzeit)
@@ -30,7 +30,7 @@ export class Gegner {
   // eigen: besonderes Feld (Platzhirsch oder Finale der Karriere), fährt auch bei ausgeschalteten Gegnern mit
   start(id, ab, eigen) {
     this.weg(); if ((!this.an && !eigen) || !this.m.fertig) return; const FD = eigen || FELD.slice(0, this.n); this.bereit(FD); const P = this.race.P, L = this.LI = linie(P), pl = this.pl = this.plan(id, P), s0 = ab ? L.s[Math.round(ETAPPEN[id][ab.e][1] * 200)] : 0, sk = this.race.sk; this.id = id; this.ab = !!ab;
-    this.L = FD.map(([f, name, farbe, k], j) => { const T0 = PAR[id][0] * (k + (Math.random() - .5) * (eigen ? .02 : .05)); return { f, name, farbe, j, fak: pl.t / T0, s: s0 + 1.8 + Math.floor(j / 2) * 2.4 + (j % 2) * .8, q: j % 2 ? 1.35 : -1.35, zq: j % 2 ? 1.1 : -1.1, v: 0, y: sk.p.y, t: Math.random() * 9, p: [0, 0, 0], ps: 0, turbo: 4 + Math.random() * 9, tb: 0, ab: 0, hop: 0, stol: 0, nq: 1 + Math.random() * 4 }; }); this.ps = s0; this.fertigL = 0; this.schatten = 0; this.sp = s0;
+    this.L = FD.map(([f, name, farbe, k], j) => { const T0 = zeiten(id)[0] * (k + (Math.random() - .5) * (eigen ? .02 : .05)); return { f, name, farbe, j, fak: pl.t / T0, s: s0 + 1.8 + Math.floor(j / 2) * 2.4 + (j % 2) * .8, q: j % 2 ? 1.35 : -1.35, zq: j % 2 ? 1.1 : -1.1, v: 0, y: sk.p.y, t: Math.random() * 9, p: [0, 0, 0], ps: 0, turbo: 4 + Math.random() * 9, tb: 0, ab: 0, hop: 0, stol: 0, nq: 1 + Math.random() * 4 }; }); this.ps = s0; this.fertigL = 0; this.schatten = 0; this.sp = s0;
   }
   // Lage des Spielers entlang der Strecke
   spieler() { const L = this.LI, p = this.race.sk.p, i = cl(this.race.k, 0, L.P.length - 2), [x, z, nx, nz] = punkt(L, L.s[i], 0), ex = p.x - x, ez = p.z - z; this.pq = ex * nx + ez * nz; return L.s[i] + cl(ex * nz - ez * nx, -8, 12); }
@@ -40,7 +40,7 @@ export class Gegner {
     const los = R.state !== 1, sp = this.sp, M = this.m, W = this.w, yy = W.yy, n = L.P.length, hs = Math.hypot(sk.v.x, sk.v.z), m4 = new T.Matrix4(), q4 = new T.Quaternion(), eu = new T.Euler(), S1 = V(1, 1, 1); let nb = 0, vor = 0, zug = 0;
     for (const e of this.L) {
       e.t += dt; if (los && !e.ziel) {
-        const i = Math.min(n - 1, Math.floor(e.s / 5)), rueck = sp - e.s, band = cl(rueck / 90, -1, 1) * (rueck > 0 ? .20 : .13); let vz = this.pl.v[i] * e.fak * (1 + band); if (R.state === 0) vz *= .9; e.turbo -= dt; if (e.turbo < 0 && e.tb <= 0) { e.tb = 1.7; e.turbo = 9 + Math.random() * 10; if (Math.abs(rueck) < 60) this.on('turbo', e); } if (e.tb > 0) { e.tb -= dt; vz *= 1.32; } if (e.stol > 0) { e.stol -= dt; vz *= .45; }
+        const i = Math.min(n - 1, Math.floor(e.s / 5)), rueck = sp - e.s, band = cl(rueck / 90, -1, 1) * (rueck > 0 ? .20 : [.2, .13, .07][STUFE.n]); let vz = this.pl.v[i] * e.fak * (1 + band); if (R.state === 0) vz *= .9; e.turbo -= dt; if (e.turbo < 0 && e.tb <= 0) { e.tb = 1.7; e.turbo = 9 + Math.random() * 10; if (Math.abs(rueck) < 60) this.on('turbo', e); } if (e.tb > 0) { e.tb -= dt; vz *= 1.32; } if (e.stol > 0) { e.stol -= dt; vz *= .45; }
         // Auch die anderen nutzen Windschatten
         for (const o of this.L) if (o !== e && o.s - e.s > 1.5 && o.s - e.s < 7 && Math.abs(o.q - e.q) < .9) vz *= 1.04; e.v += cl(vz - e.v, -16 * dt, (e.v < 9 ? 7.5 : 6) * dt); e.s += e.v * dt;
         if ((e.nq -= dt) < 0) { e.nq = 2 + Math.random() * 4; e.zq = (Math.random() - .5) * 2.7; if (Math.random() < .25 && e.v > 8) e.hop = .7; }

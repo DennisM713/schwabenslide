@@ -1,5 +1,5 @@
 // Kurs des Tages: aus dem Datum entsteht für alle dieselbe Strecke, das Ergebnis reist als Link zu Freunden
-import { RACES, PAR } from './race.js';
+import { RACES, PAR, STUFE } from './race.js';
 import { text, bytes, SEITE } from './geist.js';
 const $ = q => document.querySelector(q), KEY = 'beutelsbach-tag', OHNE = ['geis', 'b29', 'b10'], MED = [18000, 10000];
 // Feste Liste: später ergänzte Rennen kommen nicht dazu, sonst hätte eine alte Fassung einen anderen Kurs
@@ -30,7 +30,7 @@ export class Tageskurs {
   get stand() { return this.D.T[this.nr] ||= { b: 0, v: 0, L: [] }; }
   wert(w) { return this.K.art === 'zeit' ? fmt(w / 100) : zahl(w) + ' Punkte'; }
   waehle(nr) {
-    const neu = nr !== this.nr; this.nr = this.geist.w.tag = nr; const K = this.K = kurs(nr, this.R), [n, s] = RACES[K.id]; RACES.tag = ['Kurs des Tages', `${datum(nr)}: ${n}, ${(K.P.length * 5 / 1000).toFixed(1).replace('.', ',')} km`]; PAR.tag = K.par; this.R.tag = K.P; this.ort = s; if (neu) { delete this.race.pl?.tag; delete this.gegner.plaene?.tag; if (this.geist.lager.tag && this.geist.lager.tag.d !== nr) delete this.geist.lager.tag; const b = this.stand.b; if (b && K.art === 'zeit') this.hud.times.tag = b / 100; else delete this.hud.times.tag; } this.zeichne();
+    const neu = nr !== this.nr; this.nr = this.geist.w.tag = nr; const K = this.K = kurs(nr, this.R), [n, s] = RACES[K.id]; RACES.tag = ['Kurs des Tages', `${datum(nr)}: ${n}, ${(K.P.length * 5 / 1000).toFixed(1).replace('.', ',')} km`]; PAR.tag = K.par; STUFE.tag = K.id; this.R.tag = K.P; this.ort = s; if (neu) { delete this.race.pl?.tag; delete this.gegner.plaene?.tag; if (this.geist.lager.tag && this.geist.lager.tag.d !== nr) delete this.geist.lager.tag; const b = this.stand.b; if (b && K.art === 'zeit') this.hud.times.tag = b / 100; else delete this.hud.times.tag; } this.zeichne();
   }
   // Ergebnis eines Freundes aus dem Link
   nimm(q) { this.gast = q; this.waehle(q.nr); const L = this.stand.L, a = L.find(e => e.n === q.n), z = this.K.art === 'zeit'; if (!a) { if (L.length < 20) L.push({ n: q.n, w: q.w }); } else if (z ? q.w < a.w : q.w > a.w) a.w = q.w; this.sichern(); if (z) this.geist.duell = { id: 'tag', t: q.w / 100, g: q.g }; this.zeichne(); }
