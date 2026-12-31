@@ -24,13 +24,17 @@ for (const [a, b, c, d] of FILS.zeilen) for (let z = a; z < b; z++) for (let x =
 // Die drei Kaiserberge: Hohenstaufen, Rechberg und Stuifen mit Ottenbach, Wißgoldingen und Winzingen; schließt nördlich ans Filstal an
 export const KAIS = { id: '9', weg: true, einzeln: true, cx: 90, cz: 16, nx: 37, nz: 31, x: 90 * C, z: 16 * C, w: 37 * C, h: 31 * C, zeilen: [[16, 18, 99, 115], [18, 20, 93, 119], [20, 22, 93, 120], [22, 24, 91, 127], [24, 29, 90, 127], [29, 31, 91, 125], [31, 33, 98, 125], [33, 36, 98, 112], [33, 36, 118, 125], [36, 45, 98, 107], [36, 47, 120, 127], [44, 47, 118, 120]] };
 for (const [a, b, c, d] of KAIS.zeilen) for (let z = a; z < b; z++) for (let x = c; x < d; x++) { const k = (z - CZ0) * NX + x - CX0; if (!TAB[k] || TAB[k] === 3) TAB[k] = 9; }
+// Waiblingen, Fellbach und Bad Cannstatt mit dem Kappelberg: schließt die Lücke zwischen der Heimatkarte und Stuttgart
+export const WAIB = { id: 'a', weg: true, einzeln: true, cx: -58, cz: -14, nx: 47, nz: 22, x: -58 * C, z: -14 * C, w: 47 * C, h: 22 * C, zeilen: [[-14, -11, -27, -18], [-11, -9, -29, -18], [-9, -8, -33, -18], [-8, -7, -36, -11], [-7, -6, -38, -11], [-6, -5, -41, -11], [-5, -4, -44, -11], [-4, -3, -47, -11], [-3, -1, -48, -11], [-1, 2, -58, -26], [-1, 1, -22, -11], [2, 4, -58, -42], [2, 6, -37, -26], [4, 6, -58, -42], [6, 8, -55, -43]] };
+for (const [a, b, c, d] of WAIB.zeilen) for (let z = a; z < b; z++) for (let x = c; x < d; x++) { const k = (z - CZ0) * NX + x - CX0; if (!TAB[k] || TAB[k] === 3) TAB[k] = 10; }
 for (const [n, P] of [[4, PARK], [5, STGT]]) for (let z = 0; z < P.nz; z++) for (let x = 0; x < P.nx; x++) TAB[(P.cz + z - CZ0) * NX + P.cx + x - CX0] = n;
-export const regOf = n => n === 3 ? WEG : n === 4 ? PARK : n === 5 ? STGT : n === 6 ? GEIS : n === 7 ? SCHO : n === 8 ? FILS : n === 9 ? KAIS : REG[n - 1];
-export const inStgt = x => x < -13000;
+export const regOf = n => n === 3 ? WEG : n === 4 ? PARK : n === 5 ? STGT : n === 6 ? GEIS : n === 7 ? SCHO : n === 8 ? FILS : n === 9 ? KAIS : n === 10 ? WAIB : REG[n - 1];
+export const inStgt = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 5;
 export const inGeis = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 6;
 export const inScho = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 7;
 export const inFils = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 8;
 export const inKais = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 9;
+export const inWaib = (x, z) => regAt(Math.floor(x / C), Math.floor(z / C)) === 10;
 export const regAt = (cx, cz) => { const a = cx - CX0, b = cz - CZ0; return a < 0 || b < 0 || a >= NX || b >= NZ ? 0 : TAB[b * NX + a]; };
 export const progress = { done: 0, total: 1, cb: null };
 // Stuttgart passt nicht mehr in die Dateien der Seite: seine Kacheln liegen im Zusatzspeicher der App, data/lager.json nennt ihre Nummern. Ohne diesen Speicher (GitHub, eigener Rechner) gelten die Dateien in data/
@@ -88,7 +92,7 @@ export const water = (x, z) => G.tief && unten(x, z) ? G.tief.wein(x, z) : veg(x
 // Wege aus den geladenen Kacheln rund um einen Punkt
 export function* waysNear(x, z, r = 0) { if (G.tief && unten(x, z)) return; const a = Math.floor((x - r) / C), b = Math.floor((x + r) / C), c = Math.floor((z - r) / C), d = Math.floor((z + r) / C); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const s = G.slot[(j & 7) << 3 | i & 7]; if (s && s.cx === i && s.cz === j && s.f) yield* s.f.w; } }
 // Karriere: Gebiet einer Kachel (1 Remstal, 2 Schorndorf mit Schurwald, 3 Filstal, 4 Stuttgart, 5 Kaiserberge, 6 Geislingen, 0 außerhalb); der Streifen der langen Strecke gehört zum Gebiet, durch das er führt
-export const gebiet = (cx, cz) => { const n = regAt(cx, cz); return n === 0 ? 0 : n === 1 || n === 4 ? 1 : n === 2 || n === 7 ? 2 : n === 8 ? 3 : n === 5 ? 4 : n === 9 ? 5 : n === 6 ? ((cz < 67 && cx >= 131 && cx <= 142) || (cz < 75 && cx >= 118 && cx < 121) ? 3 : 6) : cz >= 36 || cx >= 47 ? (cx >= 123 && cz >= 75 ? 6 : 3) : cx < 12 && cz < 11 ? 1 : 2; };
+export const gebiet = (cx, cz) => { const n = regAt(cx, cz); return n === 0 ? 0 : n === 1 || n === 4 ? 1 : n === 2 || n === 7 ? 2 : n === 8 ? 3 : n === 5 ? 4 : n === 9 ? 5 : n === 10 ? 7 : n === 6 ? ((cz < 67 && cx >= 131 && cx <= 142) || (cz < 75 && cx >= 118 && cx < 121) ? 3 : 6) : cz >= 36 || cx >= 47 ? (cx >= 123 && cz >= 75 ? 6 : 3) : cx < 12 && cz < 11 ? 1 : 2; };
 // Gesperrte Gebiete zählen wie der Kartenrand. f(cx, cz): gesperrt? hit: Gebiet, an dessen Grenze zuletzt jemand hängen blieb
 export const SPERRE = { f: null, hit: 0 };
 export const inWorld = (x, z, m = EDGE) => { if (G.tief || G.roh && G.roh.da(x, z)) return true; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = Math.floor((x + i * m) / C), b = Math.floor((z + j * m) / C); if (!regAt(a, b) || SPERRE.f?.(a, b)) return false; } return true; };

@@ -4,7 +4,7 @@ import { G, terrain, surface, waysNear, cellAt, inWorld } from './assets.js';
 import { Menge } from './menge.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, wr = a => Math.atan2(Math.sin(a), Math.cos(a)), zu = L => L[Math.floor(Math.random() * L.length)];
 const WEGE = /^(residential|living_street|pedestrian|footway|path|track|cycleway|service|tertiary|unclassified|secondary|primary)$/, SCHMAL = /^(pedestrian|footway|path|track|cycleway|service|living_street)$/;
-const RUF = ['Hoppla!', 'Obacht!', 'Ha noi!', 'Langsam!', 'Des war knapp!', 'Mach halblang!', 'Uff!', 'So ebbes!'], KIND = ['Cool!', 'Nochmal!', 'Boah!'], LOB = ['Respekt!', 'Sauber!', 'Net schlecht!', 'Bravo!'], PROST = ['Zom Wohl!', 'Proschtle!', 'Hock di na!'];
+const RUF = ['Hoppla!', 'Obacht!', 'Ha noi!', 'Langsam!', 'Des war knapp!', 'Mach halblang!', 'Uff!', 'So ebbes!'], KIND = ['Cool!', 'Nochmal!', 'Boah!'], LOB = ['Respekt!', 'Sauber!', 'Net schlecht!', 'Bravo!'];
 export class Leute {
   // on(e, a): 'wuff' Abstand, 'mit' Hund ist ein Stück mitgelaufen
   constructor(scene, world, wenig, on) { this.w = world; this.on = on; this.m = new Menge(scene, wenig); this.N = wenig ? 9 : 16; this.L = []; this.ruhe = []; this.t = 0; this.neu = 0; this.vor = [0, 0]; this.blasen = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(1.5, .42, 1); s.visible = false; s.renderOrder = 6; scene.add(s); return { s, c, t: 0, e: null }; }); }
@@ -42,7 +42,7 @@ export class Leute {
   update(dt, sk, geber, fest, nacht, ruhig) {
     const M = this.m, p = sk.p, v = sk.v, hs = Math.hypot(v.x, v.z), an = M.fertig && !G.tief && !(sk.mode === 'flieger' && sk.hoch > 60); if (Math.hypot(p.x - this.vor[0], p.z - this.vor[1]) > 90) { this.L.length = 0; this.neu = 0; } this.vor[0] = p.x; this.vor[1] = p.z; M.start(p); const yy = this.w.yy;
     if (an) {
-      const N = ruhig ? 0 : hs > 32 ? 4 : nacht > .6 ? this.N * .6 | 0 : this.N; if ((this.neu -= dt) <= 0) { this.neu = this.L.length < N / 2 ? .03 : .22; if (this.L.length < N) this.setze(p, v); }
+      const N = ruhig ? 0 : hs > 32 ? 4 : nacht > .6 ? this.N * .6 | 0 : this.N; if ((this.neu -= dt) <= 0) { let n = 0; for (const e of this.L) if (!e.bhf) n++; this.neu = n < N / 2 ? .03 : .22; if (n < N) this.setze(p, v); }
       for (const e of this.L) {
         if (e.hund) { this.hund(e, dt, sk, hs); continue; } const d = Math.hypot(e.x - p.x, e.z - p.z); if (e.zust === 'geht') { this.lage(e, e.v * dt); e.yaw += wr(e.zy - e.yaw) * (1 - Math.exp(-dt * 6)); e.k = 'gehen'; const z = Math.exp(-dt * 1.6); e.ox *= z; e.oz *= z; } else if (e.zust === 'steht') { e.yaw += wr(e.y0 - e.yaw) * (1 - Math.exp(-dt * 4)); e.ox *= Math.exp(-dt * 1.6); e.oz *= Math.exp(-dt * 1.6); }
         else if (e.zust === 'springt') { e.sp += dt; const q = Math.min(1, e.sp / .45); if (e.sp < .45) { e.ox += e.sx * dt * 5.2; e.oz += e.sz * dt * 5.2; } e.hoch = Math.sin(q * Math.PI) * .42; if (e.sp > .6 && !e.schimpf) { e.schimpf = 1; e.k = 'reden'; e.t = 2; } if (e.sp > .5) e.yaw += wr(Math.atan2(p.x - e.x, p.z - e.z) - e.yaw) * (1 - Math.exp(-dt * 7)); if (e.sp > 3) { e.schimpf = 0; e.hoch = 0; e.zust = e.P ? 'geht' : 'steht'; e.k = e.P ? 'gehen' : 'reden'; } } else if (e.zust === 'jubelt' && (e.j -= dt) < 0) { e.zust = e.P ? 'geht' : 'steht'; e.k = e.P ? 'gehen' : 'reden'; }
@@ -50,7 +50,7 @@ export class Leute {
       }
       for (const e of this.L) if (e.hund === 1 && (e.herr.weg || Math.hypot(e.x - p.x, e.z - p.z) > 140)) e.weg = true; this.L = this.L.filter(e => !e.weg); for (const e of this.L) if (Math.hypot(e.x - p.x, e.z - p.z) < 115) M.dazu(e);
       for (const q of geber) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 95 || !cellAt(q.x, q.z)) continue; const e = q.e ||= { f: q.f, x: q.x, z: q.z, y: 0, yaw: q.yaw, t: 0, s: 1 }; e.y = terrain(q.x, q.z); const k = d < 7 ? 'reden' : 'winken'; if (k !== e.k) { e.k = k; e.t = 0; } e.t += dt; e.yaw += wr((d < 40 ? Math.atan2(p.x - q.x, p.z - q.z) : q.yaw) - e.yaw) * (1 - Math.exp(-dt * 5)); M.dazu(e); }
-      if (fest) { const d = fest.update(p, nacht, M, dt); if (d < 22 && (this.pt = (this.pt || 3) - dt) < 0 && fest.leute.length) { this.pt = 5 + Math.random() * 6; const L = fest.leute.filter(e => e.y !== null && Math.hypot(e.x - p.x, e.z - p.z) < 14); if (L.length) this.sag(zu(L), zu(PROST)); } this.festD = d; }
+      if (fest) { const d = fest.update(p, nacht, M, dt); if (d < 22 && (this.pt = (this.pt || 3) - dt) < 0 && fest.leute.length) { this.pt = 5 + Math.random() * 6; const L = fest.leute.filter(e => e.y !== null && Math.hypot(e.x - p.x, e.z - p.z) < 14); if (L.length) this.sag(zu(L), zu(fest.ruf || LOB)); } this.festD = d; }
     }
     this.w.yy = yy; for (const b of this.blasen) { b.t -= dt; b.s.visible = b.t > 0 && an; if (b.s.visible) { b.s.position.set(b.e.x, b.e.y + (b.e.f === 10 || b.e.f === 11 ? 1.7 : b.e.k === 'sitzen' ? 1.65 : 2.1), b.e.z); b.s.material.opacity = Math.min(1, b.t * 3); } }
   }

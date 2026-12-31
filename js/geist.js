@@ -4,7 +4,7 @@ import { terrain, cellAt } from './assets.js';
 import { DECK } from './character.js';
 import { RACES, PAR } from './race.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
-const SEITE = 'https://dennism713.github.io/schwabenslide/', OHNE_LINK = '', LAGER = 'beutelsbach-geister', TAKT = .2;
+export const SEITE = 'https://dennism713.github.io/schwabenslide/', OHNE_LINK = '', LAGER = 'beutelsbach-geister', TAKT = .2;
 // --- Lage entlang der Rennstrecke: s = Meter ab Start, q = seitlicher Abstand ---
 const LINIEN = new WeakMap();
 export function linie(P) {
@@ -24,8 +24,8 @@ function finde(L, x, z, i0) {
   let q = 0; for (let k = 0; k < 3; k++) { const [px, pz, nx, nz] = punkt(L, s, 0), ex = x - px, ez = z - pz; s = cl(s + (ex * nz - ez * nx) * .8, 0, L.l); q = ex * nx + ez * nz; } return [s, q, stueck(L, s)];
 }
 // --- Verpacken: gleich lange Zeitschritte, Änderungen statt Werte, dann verdichtet ---
-class Schreiber { constructor() { this.b = []; } u(v) { v = Math.max(0, Math.round(v)); while (v > 127) { this.b.push(v % 128 | 128); v = Math.floor(v / 128); } this.b.push(v); } z(v) { v = Math.round(v); this.u(v < 0 ? -v * 2 - 1 : v * 2); } }
-class Leser { constructor(b) { this.b = b; this.i = 0; } u() { let v = 0, f = 1; for (let k = 0; k < 7; k++) { if (this.i >= this.b.length) throw new Error('zu kurz'); const c = this.b[this.i++]; v += (c & 127) * f; if (c < 128) return v; f *= 128; } throw new Error('Zahl'); } z() { const v = this.u(); return v % 2 ? -(v + 1) / 2 : v / 2; } }
+export class Schreiber { constructor() { this.b = []; } u(v) { v = Math.max(0, Math.round(v)); while (v > 127) { this.b.push(v % 128 | 128); v = Math.floor(v / 128); } this.b.push(v); } z(v) { v = Math.round(v); this.u(v < 0 ? -v * 2 - 1 : v * 2); } }
+export class Leser { constructor(b) { this.b = b; this.i = 0; } u() { let v = 0, f = 1; for (let k = 0; k < 7; k++) { if (this.i >= this.b.length) throw new Error('zu kurz'); const c = this.b[this.i++]; v += (c & 127) * f; if (c < 128) return v; f *= 128; } throw new Error('Zahl'); } z() { const v = this.u(); return v % 2 ? -(v + 1) / 2 : v / 2; } }
 export async function strom(b, S, max = 65536) { const r = new Blob([b]).stream().pipeThrough(new S('deflate-raw')).getReader(), t = []; let n = 0; for (; ;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > max) { r.cancel().catch(() => { }); throw new Error('zu lang'); } t.push(value); } const o = new Uint8Array(n); let i = 0; for (const q of t) { o.set(q, i); i += q.length; } return o; }
 // Am Schluss steht eine 0: ein Link, der auf - oder _ endet, wird in manchen Apps abgeschnitten
 export const text = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '0'; };
@@ -48,12 +48,12 @@ export function lage(D, t) { const u = cl(t / D.dt, 0, D.n), i = Math.min(D.n - 
 // Wann war der Geist zum ersten Mal an dieser Stelle?
 export function zeitBei(D, s) { const M = D.M; if (s >= M[D.n]) return D.n * D.dt; let a = 0, b = D.n; while (a < b) { const m = a + b >> 1; if (M[m] < s) a = m + 1; else b = m; } if (!a) return 0; return (a - 1 + (s - M[a - 1]) / (M[a] - M[a - 1] || 1)) * D.dt; }
 // --- Herausforderung im Link: #duell-<Rennen>-<Hundertstel>-<Fahrt> ---
-export function duellAus(hash) { const m = /^#duell-([a-z]+)-(\d{3,6})(?:-([\w-]*))?$/.exec(hash || ''); if (!m || !Object.hasOwn(RACES, m[1]) || m[1] === OHNE_LINK) return null; const t = +m[2] / 100; return t >= PAR[m[1]][0] * .2 ? { id: m[1], t, g: m[3] || '' } : null; }
+export function duellAus(hash) { const m = /^#duell-([a-z]+)-(\d{3,6})(?:-([\w-]*))?$/.exec(hash || ''); if (!m || !Object.hasOwn(RACES, m[1]) || m[1] === 'tag' || m[1] === OHNE_LINK) return null; const t = +m[2] / 100; return t >= PAR[m[1]][0] * .2 ? { id: m[1], t, g: m[3] || '' } : null; }
 const duellLink = (id, t, g) => { const hier = location.hostname.endsWith('.github.io') ? location.origin + location.pathname : SEITE; return `${hier}#duell-${id}-${Math.ceil(t * 100 - 1e-6)}${g ? '-' + g : ''}`; };
 
 export class Geist {
   constructor(scene, rider, routes, w) {
-    this.R = routes; this.w = w; this.an = true; this.duell = null; this.D = null; this.lauf = null; this.lager = {}; try { const d = JSON.parse(localStorage.getItem(LAGER) || '{}'); if (d && typeof d === 'object') for (const k in d) if (Object.hasOwn(RACES, k) && d[k]?.t > 0 && typeof d[k].g === 'string') this.lager[k] = d[k]; } catch { }
+    this.R = routes; this.w = w; this.an = true; this.duell = null; this.D = null; this.lauf = null; this.lager = {}; try { const d = JSON.parse(localStorage.getItem(LAGER) || '{}'); if (d && typeof d === 'object') for (const k in d) if ((k === 'tag' || Object.hasOwn(RACES, k)) && d[k]?.t > 0 && typeof d[k].g === 'string') this.lager[k] = d[k]; } catch { }
     this.u = { uDeck: { value: 0 } }; const mk = map => { const m = new T.MeshStandardMaterial({ color: 0x0b2a3a, roughness: 1, transparent: true, fog: false, ...(map ? { map, alphaTest: .35, side: T.DoubleSide } : {}) }); m.defines = { ...m.defines, OHNE_W: '' }; m.onBeforeCompile = s => { s.uniforms.uDeck = this.u.uDeck; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDeck;').replace('#include <emissivemap_fragment>', 'float rand=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),1.6); totalEmissiveRadiance+=vec3(.10,.55,.85)*(.35+1.7*rand); diffuseColor.a=uDeck*(.42+.5*rand);'); }; m.customProgramCacheKey = () => 'geist' + !!map; return m; };
     // Erst nur die Tiefe, dann die Farbe: so scheinen Arme und Beine nicht durch den Körper
     const tief = map => { const m = new T.MeshBasicMaterial({ colorWrite: false, fog: false, transparent: true, ...(map ? { map, alphaTest: .35, side: T.DoubleSide } : {}) }); return m; }, op = rider.mesh.material[2].map, f = mk(), t = tief(), r = this.r = rider.doppel([f, f, mk(op)]), z = new T.SkinnedMesh(r.mesh.geometry, [t, t, tief(op)]); z.bind(r.mesh.skeleton, r.mesh.bindMatrix); z.frustumCulled = false; z.renderOrder = 8; r.root.add(z); r.mesh.renderOrder = 9;
@@ -75,8 +75,8 @@ export class Geist {
   // Im Ziel: Fahrt festhalten und den Link vorbereiten, damit das Teilen später ohne Wartezeit geht. Verschickt wird immer die beste aufgezeichnete Fahrt
   ziel(id, t, sk) {
     const P = this.R[id], lauf = this.lauf, g = this.gegen, r = { gegen: g, diff: g ? t - g.t : 0 }; this.lauf = null; this.D = null;
-    const fest = async () => { const alt = this.lager[id]; if (!lauf?.length || (alt && alt.t <= t)) return; const [s, q] = finde(this.L, sk.p.x, sk.p.z, this.k); lauf.push([s, q, sk.p.y, 1, t]); const lang = id === 'geis'; this.lager[id] = { t: Math.round(t * 1000) / 1000, g: await packen(lauf, P, t, lang ? 1000 : 700), k: await packen(lauf, P, t, lang ? 300 : 150) }; this.sichern(); };
-    r.teilen = fest().catch(() => { }).then(() => { if (id === OHNE_LINK) return null; const e = this.lager[id], z = e && e.t <= t + .001 ? e : { t }; return { t: z.t, url: duellLink(id, z.t, z.k) }; }); return r;
+    const fest = async () => { const alt = this.lager[id]; if (!lauf?.length || (alt && alt.t <= t)) return; const [s, q] = finde(this.L, sk.p.x, sk.p.z, this.k); lauf.push([s, q, sk.p.y, 1, t]); const lang = id === 'geis'; this.lager[id] = { ...(id === 'tag' ? { d: this.w.tag } : {}), t: Math.round(t * 1000) / 1000, g: await packen(lauf, P, t, lang ? 1000 : 700), k: await packen(lauf, P, t, lang ? 300 : 150) }; this.sichern(); };
+    r.teilen = fest().catch(() => { }).then(() => { if (id === OHNE_LINK || id === 'tag') return null; const e = this.lager[id], z = e && e.t <= t + .001 ? e : { t }; return { t: z.t, url: duellLink(id, z.t, z.k) }; }); return r;
   }
   update(dt, race, sk, cam) {
     const D = this.D, W = this.w; if (race.state !== 2 || !D || !this.an || race.t > D.n * D.dt + 1.5) { if (this.pos) this.weg(); return; }
